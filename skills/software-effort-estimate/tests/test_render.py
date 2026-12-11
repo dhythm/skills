@@ -14,10 +14,10 @@ class EstimateTests(unittest.TestCase):
         self.data = json.loads((ROOT / "examples/equipment.json").read_text(encoding="utf-8"))
 
     def test_initial_total_excludes_optional_delivery(self):
-        self.assertEqual(total(self.data["work"], "貸出記録"), (17, 28, 44))
+        self.assertEqual(total(self.data["work"], "フェーズ1"), (17, 28, 44))
 
-    def test_extension_total_includes_changed_shared_work_once(self):
-        self.assertEqual(total(self.data["work"], "通知を追加"), (29, 47, 72))
+    def test_second_phase_only_includes_added_work(self):
+        self.assertEqual(total(self.data["work"], "フェーズ2"), (12, 19, 28))
 
     def test_dangling_flow_reference_rejected(self):
         self.data["flows"][0]["steps"][0]["work"] = ["T10"]
@@ -25,7 +25,7 @@ class EstimateTests(unittest.TestCase):
             render(self.data)
 
     def test_reversed_bounds_rejected(self):
-        self.data["work"][0]["hours"]["貸出記録"] = [9, 8, 16]
+        self.data["work"][0]["hours"]["フェーズ1"] = [9, 8, 16]
         with self.assertRaises(ValueError):
             render(self.data)
 
@@ -75,3 +75,34 @@ class EstimateTests(unittest.TestCase):
         feature_row = report.split('<tr id="F1">', 1)[1].split("</tr>", 1)[0]
         for fragment in ["flow:B1", "T1", "T3"]:
             self.assertIn(f'href="#{fragment}"', feature_row)
+
+    def test_phase_summary_reports_added_and_cumulative_hours(self):
+        report = render(self.data)
+        summary = report.split("</table>", 1)[0]
+        self.assertIn(">19 h</strong>", summary)
+        self.assertIn(">47 h</strong>", summary)
+        self.assertIn(">累計</th>", summary)
+
+    def test_legacy_alternative_scenarios_are_not_summed(self):
+        self.data["scenarios"] = self.data.pop("phases")
+        report = render(self.data)
+        self.assertIn("先頭案との差", report)
+        self.assertNotIn(">累計</th>", report)
+
+    def test_phase_task_must_charge_one_scope(self):
+        self.data["work"][0]["hours"]["フェーズ2"] = [1, 2, 3]
+        with self.assertRaisesRegex(ValueError, "one phase"):
+            render(self.data)
+
+    def test_later_extension_of_the_same_feature_is_a_separate_increment(self):
+        import re
+        self.data["work"].append(dict(self.data["work"][0], id="T4", name="入力候補を追加",
+                                      hours={"フェーズ2": [1, 3, 4]}))
+        report = render(self.data)
+        inventory = report.split("<caption>機能別小計</caption>", 1)[1].split("</table>", 1)[0]
+        feature_rows = [r for r in re.findall(r'<tr\b.*?</tr>', inventory) if "F1 備品を貸し出す" in r]
+        self.assertEqual(len(feature_rows), 2)
+        self.assertIn("フェーズ1", feature_rows[0])
+        self.assertIn(">11 h</strong>", feature_rows[0])
+        self.assertIn("フェーズ2", feature_rows[1])
+        self.assertIn(">3 h</strong>", feature_rows[1])

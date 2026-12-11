@@ -1,13 +1,14 @@
 # 台帳の仕様（v1）
 
-JSONの最小実例は ../examples/equipment.json。作業時間は0以上の整数で、下限、基準、上限の順。対象外はシナリオ名を省略し、未調査の時間をゼロとして扱わない。未調査の範囲は assumptions に明記する。1件以上のシナリオを定義する。
+JSONの最小実例は ../examples/equipment.json。作業時間は0以上の整数で、下限、基準、上限の順。対象外はシナリオ名を省略し、未調査の時間をゼロとして扱わない。未調査の範囲は assumptions に明記する。段階開発は phases、独立した代替案の比較は scenarios を用い、どちらか一方を定義する。
 
 | フィールド | 記載内容 |
 |---|---|
 | title, assumptions | 見積もり名、前提・除外・未決事項（文章の配列） |
+| phases | フェーズ名を実施順に列挙。各作業のhoursには1フェーズだけを指定し、その段階で新しく発生する時間を記録する。既存機能への追加作業は同じfeatureで新しい作業IDを付ける。横断作業もフェーズごとの増分に分ける。総括の累計は全フェーズの当期工数を順次加算する |
 | scenarios | 比較する案の名前を表示順に並べる。最初の案が差分の基準 |
 | features | id、name、priority、source。機能と内部確認用の出典。sourceは顧客向けHTMLの出力対象外 |
-| work | id、feature、name、actor、trigger、scope、done、basis、hours。featureがnullなら横断タスク。hoursはシナリオ名から3点時間への対応表 |
+| work | id、feature、name、actor、trigger、scope、done、basis、hours。featureがnullなら横断タスク。hoursはフェーズ名またはシナリオ名から3点時間への対応表 |
 | flows | name、steps。各工程のid、actor、action、next、work。nextの各要素にto（同じ図の工程ID）とwhen（遷移条件）。workには関連作業IDを列挙 |
 | quality | name、target、test、work。目標値が仮説なら明記し、計上する作業への参照を列挙 |
 

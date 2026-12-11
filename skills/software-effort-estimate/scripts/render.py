@@ -19,8 +19,10 @@ def strings(values, field, allow_empty=False):
 def validate(data):
     require(data["version"] == 1, "Unsupported ledger version")
     require(isinstance(data["title"], str) and data["title"].strip(), "title")
-    names = data["scenarios"]
-    strings(names, "scenarios")
+    phased = "phases" in data
+    require(phased != ("scenarios" in data), "Choose phases or scenarios")
+    names = data["phases"] if phased else data["scenarios"]
+    strings(names, "phases" if phased else "scenarios")
     strings(data["assumptions"], "assumptions")
     require(len(names) == len(set(names)), "Duplicate scenario")
     used = {"totals", "features", "work", "cross", "flows", "quality"}
@@ -43,6 +45,8 @@ def validate(data):
     for row in data["work"]:
         require(row["feature"] is None or row["feature"] in features, row["id"])
         require(isinstance(row["hours"], dict) and row["hours"], row["id"] + " hours")
+        if phased:
+            require(len(row["hours"]) == 1, row["id"] + " must charge one phase")
         for scenario, hours in row["hours"].items():
             require(scenario in names, "Unknown scenario " + scenario)
             require(isinstance(hours, list) and len(hours) == 3 and
@@ -169,7 +173,8 @@ def swimlane(flow, lanes):
 
 def render(data):
     validate(data)
-    names = data["scenarios"]
+    phased = "phases" in data
+    names = data["phases"] if phased else data["scenarios"]
     work = data["work"]
     features = [row for row in work if row["feature"] is not None]
     cross = [row for row in work if row["feature"] is None]
@@ -194,37 +199,66 @@ def render(data):
     out.append("<p>h＝時間（hour）。工数は担当者の合計作業時間。太字は基準、下段は下限〜上限。</p><ul>" +
                "".join(f"<li>{escape(x)}</li>" for x in data["assumptions"]) + "</ul>")
     rows = []
+    cumulative = (0, 0, 0)
     for scenario in names:
-        diff = total(work, scenario)[1] - total(work, names[0])[1]
-        rows.append((None, [escape(scenario)] + [hours_cell(total(group, scenario))
-                     for group in [features, cross, work]] + [f"{diff:+,} h"]))
-    out.append(table("構成別の総時間", ["構成", "個別機能", "横断作業", "合計", "先頭案との差（基準）"], rows))
+        subtotal = total(work, scenario)
+        if phased:
+            cumulative = tuple(a + b for a, b in zip(cumulative, subtotal))
+            last_cell = hours_cell(cumulative)
+        else:
+            last_cell = f"{subtotal[1] - total(work, names[0])[1]:+,} h"
+        rows.append((None, [escape(scenario), hours_cell(total(features, scenario)),
+                            hours_cell(total(cross, scenario)), hours_cell(subtotal), last_cell]))
+    summary_headers = (["スコープ", "個別機能", "横断作業", "当フェーズの工数", "累計"] if phased
+                       else ["構成", "個別機能", "横断作業", "合計", "先頭案との差（基準）"])
+    out.append(table("フェーズ別工数と累計" if phased else "構成別の総時間", summary_headers, rows))
     heading("features")
     rows = []
-    for feature in data["features"]:
-        key = feature["id"]
-        group = [row for row in features if row["feature"] == key]
+
+    def feature_cells(group):
         task_links = "<br>".join(link(row["id"], row["id"] + " " + row["name"]) for row in group)
         steps = {step for row in group for step in steps_by_work[row["id"]]}
         flow_links = "<br>".join(link("flow:" + flow["steps"][0]["id"], flow["name"])
                                  for flow in data["flows"] if any(s["id"] in steps for s in flow["steps"]))
-        cells = [escape(key + " " + feature["name"]), escape(feature["priority"])]
-        for scenario in names:
-            cells.append(hours_cell(total(group, scenario))
-                         if any(scenario in row["hours"] for row in group) else "対象外")
-        rows.append((key, cells + [flow_links or "—", task_links]))
-    out.append(table("機能別小計", ["機能", "優先度"] + names + ["業務フロー", "作業内訳"], rows))
+        return [flow_links or "—", task_links]
+
+    seen = set()
+    for phase in (names if phased else [None]):
+        for feature in data["features"]:
+            key = feature["id"]
+            group = [r for r in features if r["feature"] == key and (phase is None or phase in r["hours"])]
+            if not group:
+                continue
+            cells = [escape(key + " " + feature["name"]), escape(feature["priority"])]
+            if phased:
+                cells = [escape(phase)] + cells + [hours_cell(total(group, phase))]
+            else:
+                cells.extend(hours_cell(total(group, n)) if any(n in r["hours"] for r in group)
+                             else "対象外" for n in names)
+            rows.append((key if key not in seen else None, cells + feature_cells(group)))
+            seen.add(key)
+    columns = ["スコープ", "機能", "優先度", "作業時間"] if phased else ["機能", "優先度"] + names
+    out.append(table("機能別小計", columns + ["業務フロー", "作業内訳"], rows))
 
     def work_table(caption, group):
         rows = []
+        if phased:
+            group = sorted(group, key=lambda row: names.index(next(iter(row["hours"]))))
         for row in group:
             step_links = "、".join(link(key) for key in steps_by_work[row["id"]])
             cells = [escape(row["id"] + " " + row["name"]) + (f"<small>{step_links}</small>" if step_links else ""),
                      escape(row["actor"]) + "<br>" + escape(row["trigger"]),
                      escape(row["scope"]), escape(row["done"]), escape(row["basis"])]
-            cells.extend(hours_cell(row["hours"].get(n)) for n in names)
+            if phased:
+                phase, hours = next(iter(row["hours"].items()))
+                cells.insert(0, escape(phase))
+                cells.append(hours_cell(hours))
+            else:
+                cells.extend(hours_cell(row["hours"].get(n)) for n in names)
             rows.append((row["id"], cells))
-        return table(caption, ["作業", "担当・契機", "範囲", "完了条件", "時間の根拠"] + names, rows)
+        columns = ["作業", "担当・契機", "範囲", "完了条件", "時間の根拠"]
+        columns = ["スコープ"] + columns + ["作業時間"] if phased else columns + names
+        return table(caption, columns, rows)
 
     heading("cross")
     out.append(work_table("全体横断タスク", cross))

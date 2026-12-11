@@ -46,7 +46,7 @@ class EstimateTests(unittest.TestCase):
         task_row = report.split('<tr id="T3">', 1)[1].split("</tr>", 1)[0]
         self.assertIn('href="#B2"', task_row)
 
-    def test_estimate_cell_identifies_base_and_range_in_hours(self):
+    def test_estimate_cell_shows_numbers_with_hour_unit(self):
         from render import hours_cell
         from html.parser import HTMLParser
 
@@ -56,4 +56,4 @@ class EstimateTests(unittest.TestCase):
 
         text = []
         CellReader().feed(hours_cell((2, 5, 8)))
-        self.assertEqual(" ".join(text), "基準 5時間 範囲 2〜8時間")
+        self.assertEqual(" ".join(text), "5 h 2〜8 h")

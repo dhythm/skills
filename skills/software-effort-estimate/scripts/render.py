@@ -80,7 +80,7 @@ def hours_cell(hours):
     if hours is None:
         return "対象外"
     low, base, high = hours
-    return f'<strong class="hours">基準 {base:,}時間</strong><small class="hours">範囲 {low:,}〜{high:,}時間</small>'
+    return f'<strong class="hours">{base:,} h</strong><small class="hours">{low:,}〜{high:,} h</small>'
 
 
 def link(key, label=None):
@@ -192,13 +192,13 @@ def render(data):
         out.append(f'<h2 id="{key}">{dict(sections)[key]}</h2>')
 
     heading("totals")
-    out.append("<p>単位は担当者の合計作業時間。太字は基準、下段は下限〜上限。</p><ul>" +
+    out.append("<p>h＝時間（hour）。工数は担当者の合計作業時間。太字は基準、下段は下限〜上限。</p><ul>" +
                "".join(f"<li>{escape(x)}</li>" for x in data["assumptions"]) + "</ul>")
     rows = []
     for scenario in names:
         diff = total(work, scenario)[1] - total(work, names[0])[1]
         rows.append((None, [escape(scenario)] + [hours_cell(total(group, scenario))
-                     for group in [features, cross, work]] + [f"{diff:+,}時間"]))
+                     for group in [features, cross, work]] + [f"{diff:+,} h"]))
     out.append(table("構成別の総時間", ["構成", "個別機能", "横断作業", "合計", "先頭案との差（基準）"], rows))
     heading("features")
     rows = []

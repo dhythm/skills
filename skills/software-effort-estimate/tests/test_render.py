@@ -32,3 +32,16 @@ class EstimateTests(unittest.TestCase):
     def test_source_text_is_escaped_in_output(self):
         self.data["features"][0]["source"] = "<fixture>"
         self.assertIn("&lt;fixture&gt;", render(self.data))
+
+    def test_public_reference_is_the_current_output_for_the_fictional_ledger(self):
+        reference = (ROOT / "references/example-estimate.html").read_text(encoding="utf-8")
+        self.assertEqual(reference, render(self.data))
+
+    def test_original_v1_ledger_with_no_decisions_still_renders(self):
+        self.data.pop("decisions", None)
+        self.assertIn("確認事項の記載はありません。", render(self.data))
+
+    def test_work_row_links_back_to_its_workflow_step(self):
+        report = render(self.data)
+        task_row = report.split('<tr id="T3">', 1)[1].split("</tr>", 1)[0]
+        self.assertIn('href="#B2"', task_row)

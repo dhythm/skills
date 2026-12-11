@@ -63,6 +63,9 @@ def validate(data):
             for edge in step["next"]:
                 require(edge["to"] in ids, "Unknown destination " + edge["to"])
                 strings([edge["when"]], "transition condition")
+    for item in data.get("decisions", []):
+        strings([item[k] for k in ["question", "assumption", "impact"]], "decision")
+        links(item)
     for item in data["quality"]:
         strings([item[k] for k in ["name", "target", "test"]], "quality")
         links(item)
@@ -97,7 +100,11 @@ def table(caption, headings, rows):
 
 STYLE = """
 *{box-sizing:border-box}body{color:#1a1a1a;background:#fff;font:1rem/1.65 "Noto Sans JP",sans-serif;margin:0}
-main{max-width:86rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2{line-height:1.4}
+main{max-width:86rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2{line-height:1.4}body{border-top:5px solid #0017c1}
+h1{margin:.25rem 0 1rem;font-size:clamp(1.6rem,3vw,2.4rem)}
+nav{border-block:1px solid #becbdc;padding:.75rem 0}figure{background:#f8fbff;padding:1rem;border:1px solid #bccde4}
+th strong,td strong{font-variant-numeric:tabular-nums;color:#142e50;font-size:1.15em}
+tbody tr:nth-child(even) td{background:#f7f9fc}
 h2{border-left:.4rem solid #0017c1;padding-left:.8rem;margin-top:2.5rem}
 a{color:#00118f;text-underline-offset:.2em}a:focus-visible,summary:focus-visible,.scroll:focus-visible{outline:3px solid #111;background:#ffd43d}
 nav{display:flex;flex-wrap:wrap;gap:1rem}caption{text-align:left;font-weight:bold;padding:.5rem 0}
@@ -105,10 +112,58 @@ nav{display:flex;flex-wrap:wrap;gap:1rem}caption{text-align:left;font-weight:bol
 th,td{padding:.65rem;text-align:left;vertical-align:top;border:1px solid #c6ced9;min-width:6.5rem}
 thead th{background:#e8f1fe}tbody th{background:#f5f7fa}small{display:block;color:#414b58}
 :target{outline:2px solid #3460fb}pre{overflow:auto;background:#f5f7fa;padding:1rem}
-@media print{@page{size:A4 landscape;margin:12mm}body{font-size:9pt}main{max-width:none;padding:0}
+figure{margin:1rem 0}figcaption{font-weight:bold}figure svg{display:block}figure .scroll{border:1px solid #c6ced9;width:fit-content;max-width:100%}
+@media print{figure svg{max-width:100%;height:auto;max-height:160mm}figure{break-inside:avoid}@page{size:A4 landscape;margin:12mm}body{font-size:9pt}main{max-width:none;padding:0}
 nav,details{display:none}.scroll{overflow:visible}thead{display:table-header-group}tr{break-inside:avoid}
 td,th{min-width:0;padding:.3rem}h2,h3,caption{break-after:avoid}}
 """
+
+
+def swimlane(flow, lanes):
+    """Draw the same steps and edges as the accessible table, without a CDN."""
+    import textwrap
+
+    cell_width = 196
+    width = cell_width * len(lanes)
+    nodes = {}
+    y = 48
+    for step in flow["steps"]:
+        lines = textwrap.wrap(step["action"], width=11) or [""]
+        height = 32 + 20 * len(lines)
+        x = lanes.index(step["actor"]) * cell_width + 14
+        nodes[step["id"]] = (x, y, height, lines)
+        y += height + 48
+    height = y - 20
+    marker = "arrow_" + flow["steps"][0]["id"]
+    svg = [f'<svg role="img" aria-label="{escape(flow["name"])}の担当別工程図" '
+           f'viewBox="0 0 {width} {height}" width="{width}" height="{height}">',
+           f'<defs><marker id="{marker}" viewBox="0 0 10 10" refX="9" refY="5" '
+           'markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#46596e"/></marker></defs>']
+    for n, lane in enumerate(lanes):
+        x = n * cell_width
+        svg.append(f'<rect x="{x}" y="0" width="{cell_width}" height="{height}" fill="{["#f4f7fb","#fff"][n % 2]}" stroke="#c6ced9"/>'
+                   f'<text x="{x + cell_width/2}" y="25" text-anchor="middle" font-size="15"><title>{escape(lane)}</title>{escape(lane[:10])}{"…" if len(lane)>10 else ""}</text>')
+    for step in flow["steps"]:
+        x, top, h, _ = nodes[step["id"]]
+        middle = x + (cell_width - 28)/2
+        start = top + h
+        for edge in step["next"]:
+            ex, ey, _, _ = nodes[edge["to"]]
+            end = ex + (cell_width - 28)/2
+            if ey > top and ey <= start + 48:
+                path = f"M{middle} {start}v20H{end}V{ey}"
+            else:
+                # Route returns and jumps along a lane boundary, outside the task cards.
+                side = x - 7
+                path = f"M{middle} {start}v13H{side}V{ey-10}H{end}V{ey}"
+            svg.append(f'<path d="{path}" stroke="#46596e" stroke-width="1.6" fill="none" marker-end="url(#{marker})"><title>{escape(edge["when"])}</title></path>')
+    for key, (x, y, h, lines) in nodes.items():
+        svg.append(f'<a href="#{key}"><rect x="{x}" y="{y}" width="{cell_width-28}" height="{h}" rx="4" fill="#fff" stroke="#657a98"/>'
+                   f'<text x="{x+8}" y="{y+17}" fill="#00118f" font-size="12">{escape(key)}</text>')
+        for i, line in enumerate(lines):
+            svg.append(f'<text x="{x+8}" y="{y+38+i*20}" font-size="14">{escape(line)}</text>')
+        svg.append("</a>")
+    return '<figure><figcaption>' + escape(flow["name"]) + '</figcaption><div class="scroll" tabindex="0">' + "".join(svg) + '</svg></div></figure>'
 
 
 def render(data):
@@ -119,6 +174,13 @@ def render(data):
     cross = [row for row in work if row["feature"] is None]
     sections = [("totals", "概算作業時間"), ("features", "機能一覧"), ("flows", "業務フロー"),
                 ("work", "機能別作業"), ("cross", "全体横断タスク"), ("quality", "非機能要件")]
+    # Use fragment IDs outside the valid user ID grammar for new sections.
+    sections += [("review:decisions", "合意したい論点"), ("review:sources", "根拠資料")]
+    steps_by_work = {row["id"]: [] for row in work}
+    for flow in data["flows"]:
+        for step in flow["steps"]:
+            for task_id in step["work"]:
+                steps_by_work[task_id].append(step["id"])
     title = escape(data["title"])
     out = [f'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" '
            f'content="width=device-width, initial-scale=1"><title>{title}</title><style>{STYLE}</style>'
@@ -175,23 +237,42 @@ def render(data):
                 diagram.append(f'  node_{step["id"]} -->|"{mermaid_label(edge["when"])}"| node_{edge["to"]}')
             rows.append((step["id"], cells + ["<br>".join(edges) or "完了",
                                               "、".join(link(x) for x in step["work"])]))
-        out.append(table(flow["name"], ["工程"] + lanes + ["次の工程", "作業"], rows))
+        out.append(swimlane(flow, lanes))
+        out.append(table(flow["name"] + "の分岐と作業", ["工程"] + lanes + ["次の工程", "作業"], rows))
         out.append("<details><summary>Mermaid原稿</summary><pre>" +
                    escape("\n".join(diagram)) + "</pre></details>")
-    for key, group in [("work", features), ("cross", cross)]:
-        heading(key)
+    def work_table(caption, group):
         rows = []
         for row in group:
-            cells = [escape(row["id"] + " " + row["name"]),
+            step_links = "、".join(link(key) for key in steps_by_work[row["id"]])
+            cells = [escape(row["id"] + " " + row["name"]) + (f"<small>{step_links}</small>" if step_links else ""),
                      escape(row["actor"]) + "<br>" + escape(row["trigger"]),
                      escape(row["scope"]), escape(row["done"]), escape(row["basis"])]
             cells.extend(hours_cell(row["hours"].get(n)) for n in names)
             rows.append((row["id"], cells))
-        out.append(table(dict(sections)[key], ["作業", "担当・契機", "範囲", "完了条件", "時間の根拠"] + names, rows))
+        return table(caption, ["作業", "担当・契機", "範囲", "完了条件", "時間の根拠"] + names, rows)
+
+    heading("work")
+    for feature in data["features"]:
+        out.append(work_table(feature["id"] + "　" + feature["name"],
+                              [row for row in features if row["feature"] == feature["id"]]))
+    heading("cross")
+    out.append(work_table("全体横断タスク", cross))
     heading("quality")
     rows = [(None, [escape(row["name"]), escape(row["target"]), escape(row["test"]),
                     "、".join(link(x) for x in row["work"])]) for row in data["quality"]]
     out.append(table("品質目標と時間の計上先", ["項目", "目標・前提", "確認方法", "計上先"], rows))
+    heading("review:decisions")
+    questions = [(None, [escape(d["question"]), escape(d["assumption"]), escape(d["impact"]),
+                         "、".join(link(k) for k in d["work"])]) for d in data.get("decisions", [])]
+    out.append(table("判断により変わる範囲", ["確認事項", "現時点の仮説", "変更時の影響", "該当作業"], questions)
+               if questions else "<p>確認事項の記載はありません。</p>")
+    heading("review:sources")
+    sources = {}
+    for feature in data["features"]:
+        sources.setdefault(feature["source"], []).append(feature["id"])
+    out.append(table("要件の出典", ["資料・該当箇所", "対応する機能"],
+                     [(None, [escape(source), "、".join(link(k) for k in keys)]) for source, keys in sources.items()]))
     return "\n".join(out) + "</main></html>\n"
 
 

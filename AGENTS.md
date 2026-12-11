@@ -8,3 +8,13 @@
 - SKILL.md、コード、サンプル、テスト、生成HTML・PDF、README、履歴、コミット文、ブランチ名、Issue、PR、CIログを含む公開面すべてに適用する。実案件の資料・中間ファイル・成果物は公開リポジトリの作業ツリー外で扱う。
 - 改善は案件から独立した計算方法、検証規則、文書構成、操作性に限る。回帰テストには白紙から作った架空データを使う。個別案件の見積もりを学習用・校正用のデータセットに蓄積しない。
 - 登録前にステージしたファイル一覧と差分を点検する。案件由来か判別できない材料は公開せず、独立した架空例を作り直す。
+
+### 完成HTML見本の更新
+
+`skills/software-effort-estimate/references/example-estimate.html` は標準出力のリファレンスである。各案件のHTMLは必ずこの版と同じレンダラーを使う。見た目を改善する際は、レンダラー変更後にまず架空台帳から一時ファイルへ生成し、現行見本と並べてPC・狭い画面・印刷で比較する。章構成、表の列と数値、図、リンク、余白、改ページが意図どおりであることを確認した版だけを新しい見本にする。レンダラー・完成見本・テストを同じ変更として公開する。テストの不一致を解消するだけの見本の機械的更新は禁止する。見本への手修正や、実案件のHTMLからの複製・差し替えは禁止する。
+
+```sh
+cd skills/software-effort-estimate
+python3 scripts/render.py examples/equipment.json references/example-estimate.html
+python3 -m unittest discover -s tests
+```

@@ -3,6 +3,8 @@
 
 [software-effort-estimate](skills/software-effort-estimate/SKILL.md) は、業務の仮説から機能と作業を分解し、作業行・機能・横断タスク・シナリオ別総時間を一つのHTMLにまとめる Agent Skill です。
 
+[架空データの完成HTML見本](skills/software-effort-estimate/references/example-estimate.html) は、GitHubのファイル画面から **Download raw file** で保存し、ブラウザで開けます。機能の小計から作業内訳、業務フローから該当作業へ移動できます。
+
 Codexではリポジトリを取得し、`skills/software-effort-estimate` ディレクトリを利用するプロジェクトの `.agents/skills/` にコピーすると、`$software-effort-estimate` で呼び出せます。スキルを利用する際の入力・出力は非公開の作業領域に置いてください。
 
 Python 3.9以降の標準ライブラリだけで架空例を試せます。以下はリポジトリのルートから実行します。

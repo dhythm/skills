@@ -11,6 +11,8 @@ JSONの最小実例は ../examples/equipment.json。作業時間は0以上の整
 | flows | name、steps。各工程のid、actor、action、next、work。nextの各要素にto（同じ図の工程ID）とwhen（遷移条件）。workには関連作業IDを列挙 |
 | quality | name、target、test、work。目標値が仮説なら明記し、計上する作業への参照を列挙 |
 
+任意の decisions は question（合意したいこと）、assumption（採用仮説）、impact（仮説変更時の作業差分）、work（関連作業ID）の配列。従来のv1台帳で省略すると、論点欄は「確認事項の記載はありません」と表示される。
+
 IDは文書全体で一意の英字始まりの英数字・ハイフン。工程は主な実行順で並べ、分岐・差戻しはnextで表す。完了工程のnextは空配列。下限・上限の合算は全行が同時に下振れ・上振れした参考幅であり、統計的な信頼区間ではない。
 
 ## 継続改善

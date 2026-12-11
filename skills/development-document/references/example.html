@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>観測枠割当 開発用ドキュメント</title>
+<style>
+  :root {
+    --ink: #182d3a;
+    --muted: #445866;
+    --paper: #ffffff;
+    --wash: #f3f7fa;
+    --line: #c6d3dd;
+    --navy: #112f46;
+    --blue: #125485;
+    --teal: #116259;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-padding-top: 1rem; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font: 1rem/1.75 system-ui, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  a { color: var(--blue); text-decoration-thickness: .08em; text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: .16em; }
+  :focus-visible { outline: 3px solid #171717; outline-offset: 3px; box-shadow: 0 0 0 5px #ffdf4a; }
+  .skip { position: absolute; z-index: 1; inset: .75rem auto auto .75rem; padding: .5rem 1rem; color: var(--navy); background: white; transform: translateY(-200%); }
+  .skip:focus { transform: translateY(0); }
+  header { color: white; background: var(--navy); border-bottom: .35rem solid #4bb8aa; }
+  .shell { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
+  header .shell { padding-block: clamp(2rem, 5vw, 4rem); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .overview { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 1.2rem 0 0; padding: .8rem 0 0; border-top: 1px solid #678492; }
+  .overview div { display: flex; align-items: baseline; gap: .5rem; }
+  .overview dt { font-size: .9rem; font-weight: 450; }
+  .overview dd { margin: 0; font-weight: 700; }
+  .facility { margin: 0 0 .45rem; color: #b8e6df; font-size: .94rem; font-weight: 700; }
+  h1 { margin: 0; font-size: clamp(1.85rem, 4.3vw, 3.2rem); letter-spacing: .015em; line-height: 1.35; }
+  header p:last-child { margin: .8rem 0 0; color: #e4eef4; }
+  .layout { display: grid; grid-template-columns: 10.8rem minmax(0, 1fr); gap: clamp(1.75rem, 5vw, 4.25rem); align-items: start; padding-block: 2rem 4rem; }
+  nav { border-top: 3px solid var(--navy); }
+  .nav-title { margin: .8rem 0 .3rem; font-weight: 700; }
+  nav ol { margin: 0; padding: 0; list-style: none; }
+  nav a { display: flex; align-items: center; min-height: 2.75rem; border-bottom: 1px solid var(--line); }
+  main { min-width: 0; }
+  main > section + section { margin-top: 3.1rem; }
+  h2 { margin: 0 0 .85rem; padding-top: .55rem; border-top: 3px solid var(--navy); font-size: clamp(1.35rem, 3vw, 1.75rem); line-height: 1.45; }
+  h3 { margin: 1.5rem 0 .45rem; font-size: 1.12rem; line-height: 1.5; }
+  p { margin: .55rem 0; }
+  .scope { padding: .75rem 1rem; border-left: 4px solid var(--teal); background: #eef7f4; }
+  .table-wrap { margin: .65rem 0 0; }
+  table { border-collapse: collapse; width: 100%; text-align: left; font-size: .96rem; }
+  caption { text-align: left; font-weight: 700; margin: 0 0 .5rem; }
+  th, td { padding: .65rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { background: var(--wash); border-block: 1px solid var(--line); }
+  tbody th { font-weight: 650; }
+  .mobile-stack th { min-width: 5.6rem; }
+  .mobile-stack thead th:last-child { min-width: 5rem; }
+  .state { display: inline-block; white-space: nowrap; padding: .05rem .4rem; border: 1px solid currentColor; border-radius: .2rem; font-size: .81rem; font-weight: 650; }
+  .implemented { color: #354856; }
+  .limited { color: #165d53; }
+  .mock { color: #704414; }
+  .code { font: 650 .87em/1.35 ui-monospace, monospace; white-space: nowrap; letter-spacing: .025em; }
+  .compact-list { margin: .5rem 0 0; padding-left: 1.4rem; }
+  .compact-list li { padding-left: .1rem; margin: .28rem 0; }
+  .estimate th:last-child, .estimate td:last-child { width: 5.3rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .estimate tfoot { background: var(--navy); color: white; font-weight: 700; }
+  .estimate .subtotal { background: var(--wash); font-weight: 700; }
+  .details { margin: 0; padding: 0; }
+  .details > div { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+  dt { font-weight: 700; }
+  dd { margin: .25rem 0 0; }
+  .work { margin-top: .65rem; }
+  .work article { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+  .work article h4 { margin: 0; font-size: 1rem; line-height: 1.6; }
+  .work p { margin: .22rem 0 0; }
+  .return { font-size: .87rem; }
+  .hours { font-size: .88rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  :target { scroll-margin-top: .7rem; }
+  article:target, tr:target, .work h4:target { background: #fff5c5; }
+  figure { margin: 1rem 0; }
+  figure svg, figure img { display: block; max-width: 100%; height: auto; }
+  figcaption { margin-top: .55rem; color: var(--muted); font-size: .9rem; }
+  footer { border-top: 1px solid var(--line); padding-block: 1rem 2rem; }
+  @media (max-width: 52rem) {
+    .layout { display: block; }
+    nav { margin-bottom: 2rem; }
+    nav ol { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 1.2rem; }
+  }
+  @media (max-width: 34rem) {
+    .shell { width: calc(100% - 2rem); }
+    .mobile-stack { display: block; }
+    .mobile-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .mobile-stack tbody { display: block; }
+    .mobile-stack tr { display: block; padding: .55rem 0; border-top: 1px solid var(--line); }
+    .mobile-stack tbody th, .mobile-stack tbody td { display: block; padding: .25rem 0; width: auto; border: 0; text-align: left; }
+    .mobile-stack tbody th { font-size: 1.02rem; }
+    .mobile-stack td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-weight: 650; font-size: .8em; }
+    .estimate { table-layout: fixed; }
+    .estimate thead th:first-child { width: 26%; }
+    .overview { gap: .25rem 1rem; }
+    th, td { padding: .5rem .32rem; }
+    .state { white-space: normal; line-height: 1.5; }
+    .table-wrap table { font-size: .9rem; }
+    .estimate th:last-child, .estimate td:last-child { width: 4.15rem; }
+  }
+  @page { margin: 15mm 14mm; }
+  @media print {
+    body { font-size: 10pt; color: #111; }
+    .shell { width: 100%; }
+    header { background: white; color: #111; border-bottom: 1.5pt solid #333; }
+    header .shell { padding: 0 0 .7rem; }
+    header .facility, header p:last-child { color: #222; }
+    h1 { font-size: 23pt; }
+    .layout { display: block; padding: 1rem 0 0; }
+    nav, .skip, footer, .return { display: none; }
+    main > section + section { margin-top: 1.3rem; }
+    h2, h3, h4, caption { break-after: avoid; }
+    tr, .work article, .details > div, figure { break-inside: avoid; }
+    thead { display: table-header-group; }
+    tfoot { display: table-row-group; }
+    table { font-size: 9pt; }
+    th, td { padding: .35rem; }
+    .estimate tfoot { color: #111; background: white; border-top: 2px solid #333; }
+    a { color: #111; }
+    .scope { border-color: #555; }
+  }
+
+.obs-allocation-figure { margin: 1.4rem 0 1.8rem; color: #193630; max-width: 100%; min-width: 0; }
+.obs-allocation-figure figcaption { font-weight: 700; margin: 0 0 .55rem; }
+.obs-allocation-figure .obs-frame { border: 1px solid #bacac4; border-radius: .55rem; background: #fff; overflow-x: auto; padding: .45rem; }
+.obs-allocation-figure .obs-frame svg { display: block; width: 100%; min-width: 44rem; max-width: 52rem; height: auto; margin: 0 auto; }
+.obs-allocation-figure .obs-frame a text { text-decoration: underline; text-decoration-color: #8aaca1; }
+.obs-allocation-figure .obs-frame a:focus-visible text { stroke: #165143; stroke-width: .4; }
+.obs-allocation-figure p { margin: .65rem 0 .55rem; }
+.obs-allocation-figure .obs-small-hint { display: none; }
+.obs-allocation-figure details { margin: .8rem 0 0; }
+.obs-allocation-figure summary { cursor: pointer; font-weight: 600; }
+.obs-allocation-figure pre { max-width: 100%; white-space: pre; overflow-x: auto; padding: .85rem; background: #f4f6f5; color: #193630; }
+@media (max-width: 48rem) {
+  .obs-allocation-figure .obs-small-hint { display: block; font-size: .9em; }
+}
+@media print {
+  .obs-allocation-figure { margin: 4mm 0; break-inside: avoid; }
+  .obs-allocation-figure .obs-frame { overflow: visible; padding: 0; border: 0; }
+  .obs-allocation-figure .obs-frame svg { width: 100%; min-width: 0; max-width: 172mm; max-height: 175mm; }
+  .obs-allocation-figure .obs-small-hint, .obs-allocation-figure details { display: none; }
+}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header id="top"><div class="shell">
+  <p class="facility">雨灯天文台 ・ 第1版</p>
+  <h1>観測枠割当 開発用ドキュメント</h1>
+  <p>施設内Webアプリの設計見本。施設、仕様、検証状況、工数は架空の値。</p>
+  <dl class="overview" aria-label="時期別の想定時間">
+    <div><dt>現行までの実績</dt><dd>未集計</dd></div>
+    <div><dt>初期公開まで</dt><dd>68〜74人時</dd></div>
+    <div><dt>公開後</dt><dd>12人時</dd></div>
+    <div><dt>今後の合計</dt><dd>80〜86人時</dd></div>
+  </dl>
+</div></header>
+<div class="shell layout">
+  <nav aria-label="章の目次"><p class="nav-title">目次</p><ol>
+    <li><a href="#current">現行コードと検証</a></li>
+    <li><a href="#release">初期公開の機能</a></li>
+    <li><a href="#release-work">初期公開の横断作業</a></li>
+    <li><a href="#later">公開後の要件</a></li>
+    <li><a href="#estimate">時期別の想定時間</a></li>
+    <li><a href="#workflow">担当者と業務フロー</a></li>
+    <li><a href="#design">設計・実行環境</a></li>
+    <li><a href="#work">作業詳細</a></li>
+  </ol></nav>
+  <main id="main" tabindex="-1">
+    <section id="current" aria-labelledby="current-title">
+      <h2 id="current-title">現行コードの範囲と検証レベル</h2>
+      <p>対象は望遠鏡1台、1枠30分。現行コードの業務処理は以下の3件。機器予定表の模擬処理は<a href="#list-f04">初期公開のF04</a>に記載する。</p>
+      <div class="table-wrap"><table class="mobile-stack" role="table">
+        <caption class="sr-only">着手時点の確認範囲</caption>
+        <thead><tr><th scope="col">対象</th><th scope="col">検証レベル</th><th scope="col">現在の根拠</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="#flow-request"><span class="code">F01</span> 希望受付</a></th><td data-label="検証レベル"><span class="state limited">限定条件で確認</span></td><td data-label="現在の根拠">開発DBで1人が1枠を保存できた。</td></tr>
+          <tr><th scope="row"><a href="#flow-conflict"><span class="code">F02</span> 重複判定</a></th><td data-label="検証レベル"><span class="state limited">限定条件で確認</span></td><td data-label="現在の根拠">同じ枠を順に送ると2件目を拒否した。</td></tr>
+          <tr><th scope="row"><a href="#flow-assign"><span class="code">F03</span> 割当確定</a></th><td data-label="検証レベル"><span class="state implemented">実装あり</span></td><td data-label="現在の根拠">当直画面と状態更新をコードで確認した。操作結果の記録はない。</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="release" aria-labelledby="release-title">
+      <h2 id="release-title">初期公開の機能</h2>
+      <div class="table-wrap"><table class="mobile-stack" role="table">
+        <caption class="sr-only">初期公開の担当、動作、開発差分と想定時間</caption>
+        <thead><tr><th scope="col">機能・担当</th><th scope="col">目指す動作</th><th scope="col">現行との差・この期の作業</th><th scope="col">想定時間</th></tr></thead>
+        <tbody>
+          <tr id="list-f01"><th scope="row"><a href="#flow-request"><span class="code">F01</span> 希望受付</a><br>観測者</th><td data-label="目指す動作">空き枠を選び、受付番号と状態を確認する。</td><td data-label="現行との差・この期の作業">開発DBの単独受付に、施設認証と本人の履歴表示を加える。</td><td data-label="想定時間">4人時</td></tr>
+          <tr id="list-f02"><th scope="row"><a href="#flow-conflict"><span class="code">F02</span> 重複判定</a><br>観測者</th><td data-label="目指す動作">重複時は別の枠を選んで再提出する。</td><td data-label="現行との差・この期の作業">逐次送信の判定を同時送信にも対応させ、空き枠へ案内する。</td><td data-label="想定時間">6人時</td></tr>
+          <tr id="list-f03"><th scope="row"><a href="#flow-assign"><span class="code">F03</span> 割当確定</a><br>当直</th><td data-label="目指す動作">受付済みの希望を1回だけ確定する。</td><td data-label="現行との差・この期の作業">状態更新と反映待ちの保存を一体化し、権限と二重操作を検証する。</td><td data-label="想定時間">6人時</td></tr>
+          <tr id="list-f04"><th scope="row"><a href="#flow-sync"><span class="code">F04</span> 予定表反映</a><br>当直</th><td data-label="目指す動作">機器側の登録内容を確認し、失敗時は重複なく再送する。</td><td data-label="現行との差・この期の作業"><span class="state mock">模擬のみ</span> 固定の成功応答に照合と再送処理を加える。機器との本接続は<a href="#list-x01">X01</a>で行う。</td><td data-label="想定時間">8人時</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="release-work" aria-labelledby="release-work-title">
+      <h2 id="release-work-title">初期公開の横断作業</h2>
+      <p>施設側が業務DB・施設認証・配備先を提供する。配備担当が公開環境に反映し、以下の6件が完了した段階で公開する。</p>
+      <div class="table-wrap"><table class="mobile-stack" role="table">
+        <caption class="sr-only">初期公開時に行う横断作業と想定時間</caption>
+        <thead><tr><th scope="col">作業</th><th scope="col">完了条件</th><th scope="col">想定時間</th></tr></thead>
+        <tbody>
+          <tr id="list-x01"><th scope="row"><a href="#x01"><span class="code">X01</span> 本接続</a></th><td data-label="完了条件">専用アカウントで機器予定表の検証枠を登録し、機器から読み戻す。時刻形式の追加調整が必要な場合は最大6人時を見込む。</td><td data-label="想定時間">12〜18人時</td></tr>
+          <tr id="list-x02"><th scope="row"><a href="#x02"><span class="code">X02</span> 既存機能の受入</a></th><td data-label="完了条件">観測者と当直が受付結果、重複表示、確定結果を承認する。</td><td data-label="想定時間">6人時</td></tr>
+          <tr id="list-x03"><th scope="row"><a href="#x03"><span class="code">X03</span> 結合テスト</a></th><td data-label="完了条件">割当DB、反映処理、機器予定表で受付番号と時刻が一致する。</td><td data-label="想定時間">8人時</td></tr>
+          <tr id="list-x04"><th scope="row"><a href="#x04"><span class="code">X04</span> 総合テスト</a></th><td data-label="完了条件">本番相当環境で重複後の再提出から割当・反映確認まで通す。</td><td data-label="想定時間">8人時</td></tr>
+          <tr id="list-x05"><th scope="row"><a href="#x05"><span class="code">X05</span> 回帰テスト</a></th><td data-label="完了条件">本接続後も受付、重複拒否、割当の既存試験が通る。</td><td data-label="想定時間">6人時</td></tr>
+          <tr id="list-x06"><th scope="row"><a href="#x06"><span class="code">X06</span> 本番配備・公開確認</a></th><td data-label="完了条件">配備担当が公開候補版を本番に配備し、施設認証から機器予定表への反映まで公開環境で確認する。</td><td data-label="想定時間">4人時</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section id="later" aria-labelledby="later-title">
+      <h2 id="later-title">公開後の要件</h2>
+      <div class="table-wrap"><table class="mobile-stack" role="table">
+        <caption class="sr-only">公開後に必要な機能と想定時間</caption>
+        <thead><tr><th scope="col">機能・担当</th><th scope="col">期限と用途</th><th scope="col">想定時間</th></tr></thead>
+        <tbody><tr id="list-p01"><th scope="row"><a href="#p01"><span class="code">P01</span> 月次利用報告用CSV</a><br>当直</th><td data-label="期限と用途">初回の月締めまでに、確定枠の日付・開始時刻・機器名・受付番号を出力し、月報担当が利用枠数を集計できるようにする。</td><td data-label="想定時間">12人時</td></tr></tbody>
+      </table></div>
+    </section>
+    <section id="estimate" aria-labelledby="estimate-title">
+      <h2 id="estimate-title">時期別の想定時間</h2>
+      <p>機器1台・予定表1系統を前提とした人時。2人で1時間行う受入は2人時として計上する。機器の利用待ち時間は含めない。</p>
+      <div class="table-wrap"><table class="estimate">
+        <caption class="sr-only">作業明細と時期別の小計</caption>
+        <thead><tr><th scope="col">時期・区分</th><th scope="col">内訳（人時）</th><th scope="col">計（人時）</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">初期公開の機能</th><td><a href="#flow-request">F01 受付</a> 4 ＋ <a href="#flow-conflict">F02 重複</a> 6 ＋ <a href="#flow-assign">F03 割当</a> 6 ＋ <a href="#flow-sync">F04 反映</a> 8</td><td>24</td></tr>
+          <tr><th scope="row">初期公開の横断作業</th><td><a href="#x01">X01 本接続</a> 12〜18 ＋ <a href="#x02">X02 受入</a> 6 ＋ <a href="#x03">X03 結合</a> 8 ＋ <a href="#x04">X04 総合</a> 8 ＋ <a href="#x05">X05 回帰</a> 6 ＋ <a href="#x06">X06 配備・公開確認</a> 4</td><td>44〜50</td></tr>
+          <tr class="subtotal"><th scope="row" colspan="2">初期公開までの小計</th><td>68〜74</td></tr>
+          <tr><th scope="row">公開後</th><td><a href="#p01">P01 月次CSV</a>（抽出 6 ＋ CSV出力 3 ＋ 受入 3）</td><td>12</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" colspan="2">全体合計</th><td>80〜86</td></tr></tfoot>
+      </table></div>
+    </section>
+    <section id="workflow" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">担当者と業務フロー（初期公開案）</h2>
+      <figure class="obs-allocation-figure" aria-labelledby="obs-slot-caption">
+  <figcaption id="obs-slot-caption">観測枠の希望から確定まで</figcaption>
+  <p>縦線は役割を表し、上から下へ時間が進みます。観測者が<a href="#flow-request">希望を送る</a>と、割当システムが重複を確認します。<a href="#flow-conflict">重複がある場合</a>は観測者へ戻し、修正・再提出を受けてもう一度確認します。有効な希望には<a href="#flow-assign">当直担当が枠を割り当て</a>、<a href="#flow-sync">機器予定表の日時・機器と割当を照合</a>します。</p>
+  <p class="obs-small-hint">図は横にスクロールできます。</p>
+  <div class="obs-frame" tabindex="0" role="region" aria-label="観測枠割当の役割別フロー"><svg xmlns="http://www.w3.org/2000/svg" id="obs-slot-sequence" width="806" height="753" viewBox="-12 -12 806 753" role="group" aria-roledescription="sequence" aria-describedby="chart-desc-obs-slot-sequence" aria-labelledby="chart-title-obs-slot-sequence"><title id="chart-title-obs-slot-sequence">観測枠の希望から機器予定表での確認まで</title><desc id="chart-desc-obs-slot-sequence">観測者は重複した希望を修正して再提出する。有効な希望には当直担当が枠を割り当て、予定表に掲載された日時と機器を照合する。</desc><g><line id="actor3" x1="726" y1="38" x2="726" y2="2000" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="C"/><g id="root-3"><rect x="670" y="0" fill="#eaeaea" stroke="#666" width="112" height="38" name="C" rx="3" ry="3" class="actor actor-top"/><text x="726" y="19" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400;"><tspan x="726" dy="0">機器予定表</tspan></text></g></g><g><line id="actor2" x1="476" y1="38" x2="476" y2="2000" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="D"/><g id="root-2"><rect x="420" y="0" fill="#eaeaea" stroke="#666" width="112" height="38" name="D" rx="3" ry="3" class="actor actor-top"/><text x="476" y="19" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400;"><tspan x="476" dy="0">当直担当</tspan></text></g></g><g><line id="actor1" x1="274" y1="38" x2="274" y2="2000" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="S"/><g id="root-1"><rect x="216" y="0" fill="#eaeaea" stroke="#666" width="116" height="38" name="S" rx="3" ry="3" class="actor actor-top"/><text x="274" y="19" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400;"><tspan x="274" dy="0">割当システム</tspan></text></g></g><g><line id="actor0" x1="56" y1="38" x2="56" y2="2000" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="O"/><g id="root-0"><rect x="0" y="0" fill="#eaeaea" stroke="#666" width="112" height="38" name="O" rx="3" ry="3" class="actor actor-top"/><text x="56" y="19" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400;"><tspan x="56" dy="0">観測者</tspan></text></g></g><style>#obs-slot-sequence{font-size:16px;fill:#193630;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#obs-slot-sequence .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#obs-slot-sequence .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#obs-slot-sequence .error-icon{fill:hsl(342, 29.4117647059%, 98.3333333333%);}#obs-slot-sequence .error-text{fill:rgb(3.0000000001, 5.5000000001, 4.7500000001);stroke:rgb(3.0000000001, 5.5000000001, 4.7500000001);}#obs-slot-sequence .edge-thickness-normal{stroke-width:1px;}#obs-slot-sequence .edge-thickness-thick{stroke-width:3.5px;}#obs-slot-sequence .edge-pattern-solid{stroke-dasharray:0;}#obs-slot-sequence .edge-thickness-invisible{stroke-width:0;fill:none;}#obs-slot-sequence .edge-pattern-dashed{stroke-dasharray:3;}#obs-slot-sequence .edge-pattern-dotted{stroke-dasharray:2;}#obs-slot-sequence .marker{fill:#0b0b0b;stroke:#0b0b0b;}#obs-slot-sequence .marker.cross{stroke:#0b0b0b;}#obs-slot-sequence svg{font-size:16px;}#obs-slot-sequence p{margin:0;}#obs-slot-sequence .actor{stroke:#49756a;fill:#e9f3f0;}#obs-slot-sequence text.actor&gt;tspan{fill:#193630;stroke:none;}#obs-slot-sequence .actor-line{stroke:#858e8a;}#obs-slot-sequence .innerArc{stroke-width:1.5;stroke-dasharray:none;}#obs-slot-sequence .messageLine0{stroke-width:1.5;stroke-dasharray:none;stroke:#253d39;}#obs-slot-sequence .messageLine1{stroke-width:1.5;stroke-dasharray:2,2;stroke:#253d39;}#obs-slot-sequence #arrowhead path{fill:#253d39;stroke:#253d39;}#obs-slot-sequence .sequenceNumber{fill:#f4f4f4;}#obs-slot-sequence #sequencenumber{fill:#253d39;}#obs-slot-sequence #crosshead path{fill:#253d39;stroke:#253d39;}#obs-slot-sequence .messageText{fill:#193630;stroke:none;}#obs-slot-sequence .labelBox{stroke:#8d7952;fill:#f6f0df;}#obs-slot-sequence .labelText,#obs-slot-sequence .labelText&gt;tspan{fill:#4b402c;stroke:none;}#obs-slot-sequence .loopText,#obs-slot-sequence .loopText&gt;tspan{fill:#4b402c;stroke:none;}#obs-slot-sequence .loopLine{stroke-width:2px;stroke-dasharray:2,2;stroke:#8d7952;fill:#8d7952;}#obs-slot-sequence .note{stroke:hsl(52.6829268293, 60%, 73.9215686275%);fill:#fff5ad;}#obs-slot-sequence .noteText,#obs-slot-sequence .noteText&gt;tspan{fill:#333;stroke:none;}#obs-slot-sequence .activation0{fill:hsl(42, 29.4117647059%, 93.3333333333%);stroke:hsl(42, 29.4117647059%, 83.3333333333%);}#obs-slot-sequence .activation1{fill:hsl(42, 29.4117647059%, 93.3333333333%);stroke:hsl(42, 29.4117647059%, 83.3333333333%);}#obs-slot-sequence .activation2{fill:hsl(42, 29.4117647059%, 93.3333333333%);stroke:hsl(42, 29.4117647059%, 83.3333333333%);}#obs-slot-sequence .actorPopupMenu{position:absolute;}#obs-slot-sequence .actorPopupMenuPanel{position:absolute;fill:#e9f3f0;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);filter:drop-shadow(3px 5px 2px rgb(0 0 0 / 0.4));}#obs-slot-sequence .actor-man line{stroke:#49756a;fill:#e9f3f0;}#obs-slot-sequence .actor-man circle,#obs-slot-sequence line{stroke:#49756a;fill:#e9f3f0;stroke-width:2px;}#obs-slot-sequence .messageText,#obs-slot-sequence .loopText{paint-order:stroke;stroke:white;stroke-width:3px;stroke-linejoin:round;}#obs-slot-sequence :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style><g/><defs><symbol id="computer" width="24" height="24"><path transform="scale(.5)" d="M2 2v13h20v-13h-20zm18 11h-16v-9h16v9zm-10.228 6l.466-1h3.524l.467 1h-4.457zm14.228 3h-24l2-6h2.104l-1.33 4h18.45l-1.297-4h2.073l2 6zm-5-10h-14v-7h14v7z"/></symbol></defs><defs><symbol id="database" fill-rule="evenodd" clip-rule="evenodd"><path transform="scale(.5)" d="M12.258.001l.256.004.255.005.253.008.251.01.249.012.247.015.246.016.242.019.241.02.239.023.236.024.233.027.231.028.229.031.225.032.223.034.22.036.217.038.214.04.211.041.208.043.205.045.201.046.198.048.194.05.191.051.187.053.183.054.18.056.175.057.172.059.168.06.163.061.16.063.155.064.15.066.074.033.073.033.071.034.07.034.069.035.068.035.067.035.066.035.064.036.064.036.062.036.06.036.06.037.058.037.058.037.055.038.055.038.053.038.052.038.051.039.05.039.048.039.047.039.045.04.044.04.043.04.041.04.04.041.039.041.037.041.036.041.034.041.033.042.032.042.03.042.029.042.027.042.026.043.024.043.023.043.021.043.02.043.018.044.017.043.015.044.013.044.012.044.011.045.009.044.007.045.006.045.004.045.002.045.001.045v17l-.001.045-.002.045-.004.045-.006.045-.007.045-.009.044-.011.045-.012.044-.013.044-.015.044-.017.043-.018.044-.02.043-.021.043-.023.043-.024.043-.026.043-.027.042-.029.042-.03.042-.032.042-.033.042-.034.041-.036.041-.037.041-.039.041-.04.041-.041.04-.043.04-.044.04-.045.04-.047.039-.048.039-.05.039-.051.039-.052.038-.053.038-.055.038-.055.038-.058.037-.058.037-.06.037-.06.036-.062.036-.064.036-.064.036-.066.035-.067.035-.068.035-.069.035-.07.034-.071.034-.073.033-.074.033-.15.066-.155.064-.16.063-.163.061-.168.06-.172.059-.175.057-.18.056-.183.054-.187.053-.191.051-.194.05-.198.048-.201.046-.205.045-.208.043-.211.041-.214.04-.217.038-.22.036-.223.034-.225.032-.229.031-.231.028-.233.027-.236.024-.239.023-.241.02-.242.019-.246.016-.247.015-.249.012-.251.01-.253.008-.255.005-.256.004-.258.001-.258-.001-.256-.004-.255-.005-.253-.008-.251-.01-.249-.012-.247-.015-.245-.016-.243-.019-.241-.02-.238-.023-.236-.024-.234-.027-.231-.028-.228-.031-.226-.032-.223-.034-.22-.036-.217-.038-.214-.04-.211-.041-.208-.043-.204-.045-.201-.046-.198-.048-.195-.05-.19-.051-.187-.053-.184-.054-.179-.056-.176-.057-.172-.059-.167-.06-.164-.061-.159-.063-.155-.064-.151-.066-.074-.033-.072-.033-.072-.034-.07-.034-.069-.035-.068-.035-.067-.035-.066-.035-.064-.036-.063-.036-.062-.036-.061-.036-.06-.037-.058-.037-.057-.037-.056-.038-.055-.038-.053-.038-.052-.038-.051-.039-.049-.039-.049-.039-.046-.039-.046-.04-.044-.04-.043-.04-.041-.04-.04-.041-.039-.041-.037-.041-.036-.041-.034-.041-.033-.042-.032-.042-.03-.042-.029-.042-.027-.042-.026-.043-.024-.043-.023-.043-.021-.043-.02-.043-.018-.044-.017-.043-.015-.044-.013-.044-.012-.044-.011-.045-.009-.044-.007-.045-.006-.045-.004-.045-.002-.045-.001-.045v-17l.001-.045.002-.045.004-.045.006-.045.007-.045.009-.044.011-.045.012-.044.013-.044.015-.044.017-.043.018-.044.02-.043.021-.043.023-.043.024-.043.026-.043.027-.042.029-.042.03-.042.032-.042.033-.042.034-.041.036-.041.037-.041.039-.041.04-.041.041-.04.043-.04.044-.04.046-.04.046-.039.049-.039.049-.039.051-.039.052-.038.053-.038.055-.038.056-.038.057-.037.058-.037.06-.037.061-.036.062-.036.063-.036.064-.036.066-.035.067-.035.068-.035.069-.035.07-.034.072-.034.072-.033.074-.033.151-.066.155-.064.159-.063.164-.061.167-.06.172-.059.176-.057.179-.056.184-.054.187-.053.19-.051.195-.05.198-.048.201-.046.204-.045.208-.043.211-.041.214-.04.217-.038.22-.036.223-.034.226-.032.228-.031.231-.028.234-.027.236-.024.238-.023.241-.02.243-.019.245-.016.247-.015.249-.012.251-.01.253-.008.255-.005.256-.004.258-.001.258.001zm-9.258 20.499v.01l.001.021.003.021.004.022.005.021.006.022.007.022.009.023.01.022.011.023.012.023.013.023.015.023.016.024.017.023.018.024.019.024.021.024.022.025.023.024.024.025.052.049.056.05.061.051.066.051.07.051.075.051.079.052.084.052.088.052.092.052.097.052.102.051.105.052.11.052.114.051.119.051.123.051.127.05.131.05.135.05.139.048.144.049.147.047.152.047.155.047.16.045.163.045.167.043.171.043.176.041.178.041.183.039.187.039.19.037.194.035.197.035.202.033.204.031.209.03.212.029.216.027.219.025.222.024.226.021.23.02.233.018.236.016.24.015.243.012.246.01.249.008.253.005.256.004.259.001.26-.001.257-.004.254-.005.25-.008.247-.011.244-.012.241-.014.237-.016.233-.018.231-.021.226-.021.224-.024.22-.026.216-.027.212-.028.21-.031.205-.031.202-.034.198-.034.194-.036.191-.037.187-.039.183-.04.179-.04.175-.042.172-.043.168-.044.163-.045.16-.046.155-.046.152-.047.148-.048.143-.049.139-.049.136-.05.131-.05.126-.05.123-.051.118-.052.114-.051.11-.052.106-.052.101-.052.096-.052.092-.052.088-.053.083-.051.079-.052.074-.052.07-.051.065-.051.06-.051.056-.05.051-.05.023-.024.023-.025.021-.024.02-.024.019-.024.018-.024.017-.024.015-.023.014-.024.013-.023.012-.023.01-.023.01-.022.008-.022.006-.022.006-.022.004-.022.004-.021.001-.021.001-.021v-4.127l-.077.055-.08.053-.083.054-.085.053-.087.052-.09.052-.093.051-.095.05-.097.05-.1.049-.102.049-.105.048-.106.047-.109.047-.111.046-.114.045-.115.045-.118.044-.12.043-.122.042-.124.042-.126.041-.128.04-.13.04-.132.038-.134.038-.135.037-.138.037-.139.035-.142.035-.143.034-.144.033-.147.032-.148.031-.15.03-.151.03-.153.029-.154.027-.156.027-.158.026-.159.025-.161.024-.162.023-.163.022-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.011-.178.01-.179.008-.179.008-.181.006-.182.005-.182.004-.184.003-.184.002h-.37l-.184-.002-.184-.003-.182-.004-.182-.005-.181-.006-.179-.008-.179-.008-.178-.01-.176-.011-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.022-.162-.023-.161-.024-.159-.025-.157-.026-.156-.027-.155-.027-.153-.029-.151-.03-.15-.03-.148-.031-.146-.032-.145-.033-.143-.034-.141-.035-.14-.035-.137-.037-.136-.037-.134-.038-.132-.038-.13-.04-.128-.04-.126-.041-.124-.042-.122-.042-.12-.044-.117-.043-.116-.045-.113-.045-.112-.046-.109-.047-.106-.047-.105-.048-.102-.049-.1-.049-.097-.05-.095-.05-.093-.052-.09-.051-.087-.052-.085-.053-.083-.054-.08-.054-.077-.054v4.127zm0-5.654v.011l.001.021.003.021.004.021.005.022.006.022.007.022.009.022.01.022.011.023.012.023.013.023.015.024.016.023.017.024.018.024.019.024.021.024.022.024.023.025.024.024.052.05.056.05.061.05.066.051.07.051.075.052.079.051.084.052.088.052.092.052.097.052.102.052.105.052.11.051.114.051.119.052.123.05.127.051.131.05.135.049.139.049.144.048.147.048.152.047.155.046.16.045.163.045.167.044.171.042.176.042.178.04.183.04.187.038.19.037.194.036.197.034.202.033.204.032.209.03.212.028.216.027.219.025.222.024.226.022.23.02.233.018.236.016.24.014.243.012.246.01.249.008.253.006.256.003.259.001.26-.001.257-.003.254-.006.25-.008.247-.01.244-.012.241-.015.237-.016.233-.018.231-.02.226-.022.224-.024.22-.025.216-.027.212-.029.21-.03.205-.032.202-.033.198-.035.194-.036.191-.037.187-.039.183-.039.179-.041.175-.042.172-.043.168-.044.163-.045.16-.045.155-.047.152-.047.148-.048.143-.048.139-.05.136-.049.131-.05.126-.051.123-.051.118-.051.114-.052.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.051.07-.052.065-.051.06-.05.056-.051.051-.049.023-.025.023-.024.021-.025.02-.024.019-.024.018-.024.017-.024.015-.023.014-.023.013-.024.012-.022.01-.023.01-.023.008-.022.006-.022.006-.022.004-.021.004-.022.001-.021.001-.021v-4.139l-.077.054-.08.054-.083.054-.085.052-.087.053-.09.051-.093.051-.095.051-.097.05-.1.049-.102.049-.105.048-.106.047-.109.047-.111.046-.114.045-.115.044-.118.044-.12.044-.122.042-.124.042-.126.041-.128.04-.13.039-.132.039-.134.038-.135.037-.138.036-.139.036-.142.035-.143.033-.144.033-.147.033-.148.031-.15.03-.151.03-.153.028-.154.028-.156.027-.158.026-.159.025-.161.024-.162.023-.163.022-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.011-.178.009-.179.009-.179.007-.181.007-.182.005-.182.004-.184.003-.184.002h-.37l-.184-.002-.184-.003-.182-.004-.182-.005-.181-.007-.179-.007-.179-.009-.178-.009-.176-.011-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.022-.162-.023-.161-.024-.159-.025-.157-.026-.156-.027-.155-.028-.153-.028-.151-.03-.15-.03-.148-.031-.146-.033-.145-.033-.143-.033-.141-.035-.14-.036-.137-.036-.136-.037-.134-.038-.132-.039-.13-.039-.128-.04-.126-.041-.124-.042-.122-.043-.12-.043-.117-.044-.116-.044-.113-.046-.112-.046-.109-.046-.106-.047-.105-.048-.102-.049-.1-.049-.097-.05-.095-.051-.093-.051-.09-.051-.087-.053-.085-.052-.083-.054-.08-.054-.077-.054v4.139zm0-5.666v.011l.001.02.003.022.004.021.005.022.006.021.007.022.009.023.01.022.011.023.012.023.013.023.015.023.016.024.017.024.018.023.019.024.021.025.022.024.023.024.024.025.052.05.056.05.061.05.066.051.07.051.075.052.079.051.084.052.088.052.092.052.097.052.102.052.105.051.11.052.114.051.119.051.123.051.127.05.131.05.135.05.139.049.144.048.147.048.152.047.155.046.16.045.163.045.167.043.171.043.176.042.178.04.183.04.187.038.19.037.194.036.197.034.202.033.204.032.209.03.212.028.216.027.219.025.222.024.226.021.23.02.233.018.236.017.24.014.243.012.246.01.249.008.253.006.256.003.259.001.26-.001.257-.003.254-.006.25-.008.247-.01.244-.013.241-.014.237-.016.233-.018.231-.02.226-.022.224-.024.22-.025.216-.027.212-.029.21-.03.205-.032.202-.033.198-.035.194-.036.191-.037.187-.039.183-.039.179-.041.175-.042.172-.043.168-.044.163-.045.16-.045.155-.047.152-.047.148-.048.143-.049.139-.049.136-.049.131-.051.126-.05.123-.051.118-.052.114-.051.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.052.07-.051.065-.051.06-.051.056-.05.051-.049.023-.025.023-.025.021-.024.02-.024.019-.024.018-.024.017-.024.015-.023.014-.024.013-.023.012-.023.01-.022.01-.023.008-.022.006-.022.006-.022.004-.022.004-.021.001-.021.001-.021v-4.153l-.077.054-.08.054-.083.053-.085.053-.087.053-.09.051-.093.051-.095.051-.097.05-.1.049-.102.048-.105.048-.106.048-.109.046-.111.046-.114.046-.115.044-.118.044-.12.043-.122.043-.124.042-.126.041-.128.04-.13.039-.132.039-.134.038-.135.037-.138.036-.139.036-.142.034-.143.034-.144.033-.147.032-.148.032-.15.03-.151.03-.153.028-.154.028-.156.027-.158.026-.159.024-.161.024-.162.023-.163.023-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.01-.178.01-.179.009-.179.007-.181.006-.182.006-.182.004-.184.003-.184.001-.185.001-.185-.001-.184-.001-.184-.003-.182-.004-.182-.006-.181-.006-.179-.007-.179-.009-.178-.01-.176-.01-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.023-.162-.023-.161-.024-.159-.024-.157-.026-.156-.027-.155-.028-.153-.028-.151-.03-.15-.03-.148-.032-.146-.032-.145-.033-.143-.034-.141-.034-.14-.036-.137-.036-.136-.037-.134-.038-.132-.039-.13-.039-.128-.041-.126-.041-.124-.041-.122-.043-.12-.043-.117-.044-.116-.044-.113-.046-.112-.046-.109-.046-.106-.048-.105-.048-.102-.048-.1-.05-.097-.049-.095-.051-.093-.051-.09-.052-.087-.052-.085-.053-.083-.053-.08-.054-.077-.054v4.153zm8.74-8.179l-.257.004-.254.005-.25.008-.247.011-.244.012-.241.014-.237.016-.233.018-.231.021-.226.022-.224.023-.22.026-.216.027-.212.028-.21.031-.205.032-.202.033-.198.034-.194.036-.191.038-.187.038-.183.04-.179.041-.175.042-.172.043-.168.043-.163.045-.16.046-.155.046-.152.048-.148.048-.143.048-.139.049-.136.05-.131.05-.126.051-.123.051-.118.051-.114.052-.11.052-.106.052-.101.052-.096.052-.092.052-.088.052-.083.052-.079.052-.074.051-.07.052-.065.051-.06.05-.056.05-.051.05-.023.025-.023.024-.021.024-.02.025-.019.024-.018.024-.017.023-.015.024-.014.023-.013.023-.012.023-.01.023-.01.022-.008.022-.006.023-.006.021-.004.022-.004.021-.001.021-.001.021.001.021.001.021.004.021.004.022.006.021.006.023.008.022.01.022.01.023.012.023.013.023.014.023.015.024.017.023.018.024.019.024.02.025.021.024.023.024.023.025.051.05.056.05.06.05.065.051.07.052.074.051.079.052.083.052.088.052.092.052.096.052.101.052.106.052.11.052.114.052.118.051.123.051.126.051.131.05.136.05.139.049.143.048.148.048.152.048.155.046.16.046.163.045.168.043.172.043.175.042.179.041.183.04.187.038.191.038.194.036.198.034.202.033.205.032.21.031.212.028.216.027.22.026.224.023.226.022.231.021.233.018.237.016.241.014.244.012.247.011.25.008.254.005.257.004.26.001.26-.001.257-.004.254-.005.25-.008.247-.011.244-.012.241-.014.237-.016.233-.018.231-.021.226-.022.224-.023.22-.026.216-.027.212-.028.21-.031.205-.032.202-.033.198-.034.194-.036.191-.038.187-.038.183-.04.179-.041.175-.042.172-.043.168-.043.163-.045.16-.046.155-.046.152-.048.148-.048.143-.048.139-.049.136-.05.131-.05.126-.051.123-.051.118-.051.114-.052.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.051.07-.052.065-.051.06-.05.056-.05.051-.05.023-.025.023-.024.021-.024.02-.025.019-.024.018-.024.017-.023.015-.024.014-.023.013-.023.012-.023.01-.023.01-.022.008-.022.006-.023.006-.021.004-.022.004-.021.001-.021.001-.021-.001-.021-.001-.021-.004-.021-.004-.022-.006-.021-.006-.023-.008-.022-.01-.022-.01-.023-.012-.023-.013-.023-.014-.023-.015-.024-.017-.023-.018-.024-.019-.024-.02-.025-.021-.024-.023-.024-.023-.025-.051-.05-.056-.05-.06-.05-.065-.051-.07-.052-.074-.051-.079-.052-.083-.052-.088-.052-.092-.052-.096-.052-.101-.052-.106-.052-.11-.052-.114-.052-.118-.051-.123-.051-.126-.051-.131-.05-.136-.05-.139-.049-.143-.048-.148-.048-.152-.048-.155-.046-.16-.046-.163-.045-.168-.043-.172-.043-.175-.042-.179-.041-.183-.04-.187-.038-.191-.038-.194-.036-.198-.034-.202-.033-.205-.032-.21-.031-.212-.028-.216-.027-.22-.026-.224-.023-.226-.022-.231-.021-.233-.018-.237-.016-.241-.014-.244-.012-.247-.011-.25-.008-.254-.005-.257-.004-.26-.001-.26.001z"/></symbol></defs><defs><symbol id="clock" width="24" height="24"><path transform="scale(.5)" d="M12 2c5.514 0 10 4.486 10 10s-4.486 10-10 10-10-4.486-10-10 4.486-10 10-10zm0-2c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm5.848 12.459c.202.038.202.333.001.372-1.907.361-6.045 1.111-6.547 1.111-.719 0-1.301-.582-1.301-1.301 0-.512.77-5.447 1.125-7.445.034-.192.312-.181.343.014l.985 6.238 5.394 1.011z"/></symbol></defs><defs><marker id="arrowhead" refX="7.9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M -1 0 L 10 5 L 0 10 z"/></marker></defs><defs><marker id="crosshead" markerWidth="15" markerHeight="8" orient="auto" refX="4" refY="4.5"><path fill="none" stroke="#000000" stroke-width="1pt" d="M 1,2 L 6,7 M 6,2 L 1,7" style="stroke-dasharray: 0, 0;"/></marker></defs><defs><marker id="filled-head" refX="15.5" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 18,7 L9,13 L14,7 L9,1 Z"/></marker></defs><defs><marker id="sequencenumber" refX="15" refY="15" markerWidth="60" markerHeight="40" orient="auto"><circle cx="15" cy="15" r="6"/></marker></defs><g><line x1="45" y1="155" x2="487" y2="155" class="loopLine"/><line x1="487" y1="155" x2="487" y2="427" class="loopLine"/><line x1="45" y1="427" x2="487" y2="427" class="loopLine"/><line x1="45" y1="155" x2="45" y2="427" class="loopLine"/><line x1="45" y1="325" x2="487" y2="325" class="loopLine" style="stroke-dasharray: 3, 3;"/><polygon points="45,155 95,155 95,168 86.6,175 45,175" class="labelBox"/><text x="70" y="168" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="labelText" style="font-size: 16px; font-weight: 400;">alt</text><text x="291" y="173" text-anchor="middle" class="loopText" style="font-size: 16px; font-weight: 400;"><tspan x="291">[重複あり]</tspan></text><text x="266" y="343" text-anchor="middle" class="loopText" style="font-size: 16px; font-weight: 400;">[重複なし]</text></g><g><line x1="35" y1="106" x2="497" y2="106" class="loopLine"/><line x1="497" y1="106" x2="497" y2="437" class="loopLine"/><line x1="35" y1="437" x2="497" y2="437" class="loopLine"/><line x1="35" y1="106" x2="35" y2="437" class="loopLine"/><polygon points="35,106 85,106 85,119 76.6,126 35,126" class="labelBox"/><text x="60" y="119" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="labelText" style="font-size: 16px; font-weight: 400;">loop</text><text x="291" y="124" text-anchor="middle" class="loopText" style="font-size: 16px; font-weight: 400;"><tspan x="291">[希望が通るまで]</tspan></text></g><a href="#flow-request" class="obs-message-link"><text x="164" y="53" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">機器と希望時間を送る</text></a><line x1="57" y1="96" x2="270" y2="96" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="fill: none;"/><a href="#flow-conflict" class="obs-message-link"><text x="167" y="209" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">重複を知らせる</text></a><line x1="273" y1="252" x2="60" y2="252" class="messageLine1" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="stroke-dasharray: 3, 3; fill: none;"/><a href="#flow-conflict" class="obs-message-link"><text x="164" y="267" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">時間を直して再提出</text></a><line x1="57" y1="310" x2="270" y2="310" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="fill: none;"/><a href="#flow-assign" class="obs-message-link"><text x="374" y="374" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">有効な希望を渡す</text></a><line x1="275" y1="417" x2="472" y2="417" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="fill: none;"/><a href="#flow-assign" class="obs-message-link"><text x="377" y="452" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">観測枠を割り当てる</text></a><line x1="475" y1="495" x2="278" y2="495" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="fill: none;"/><a href="#flow-sync" class="obs-message-link"><text x="499" y="510" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">割当を予定表に記録</text></a><line x1="275" y1="553" x2="722" y2="553" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="fill: none;"/><a href="#flow-sync" class="obs-message-link"><text x="603" y="568" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">記録した日時と機器を表示</text></a><line x1="725" y1="611" x2="480" y2="611" class="messageLine1" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="stroke-dasharray: 3, 3; fill: none;"/><a href="#flow-sync" class="obs-message-link"><text x="477" y="626" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-size: 16px; font-weight: 400;">割当と照合する</text></a><path d="M 477,669 C 537,659 537,699 477,689" class="messageLine0" stroke-width="2" stroke="none" marker-end="url(#arrowhead)" style="fill: none;"/></svg></div>
+  <details><summary>Mermaidの元図を見る</summary><pre><code class="language-mermaid">---
+config:
+  theme: base
+  themeCSS: &quot;.messageText, .loopText { paint-order: stroke; stroke: white; stroke-width: 3px; stroke-linejoin: round; }&quot;
+  themeVariables:
+    fontFamily: &#x27;Noto Sans CJK JP, sans-serif&#x27;
+    primaryColor: &#x27;#e9f3f0&#x27;
+    primaryTextColor: &#x27;#193630&#x27;
+    primaryBorderColor: &#x27;#49756a&#x27;
+    actorBkg: &#x27;#e9f3f0&#x27;
+    actorTextColor: &#x27;#193630&#x27;
+    actorBorder: &#x27;#49756a&#x27;
+    actorLineColor: &#x27;#858e8a&#x27;
+    signalColor: &#x27;#253d39&#x27;
+    signalTextColor: &#x27;#193630&#x27;
+    labelBoxBkgColor: &#x27;#f6f0df&#x27;
+    labelBoxBorderColor: &#x27;#8d7952&#x27;
+    labelTextColor: &#x27;#4b402c&#x27;
+    loopTextColor: &#x27;#4b402c&#x27;
+  sequence:
+    mirrorActors: false
+    useMaxWidth: false
+    actorMargin: 38
+    width: 112
+    height: 38
+    boxMargin: 10
+    messageMargin: 29
+    noteMargin: 8
+    diagramMarginX: 12
+    diagramMarginY: 12
+    actorFontSize: 16
+    messageFontSize: 16
+---
+sequenceDiagram
+    accTitle: 観測枠の希望から機器予定表での確認まで
+    accDescr: 観測者は重複した希望を修正して再提出する。有効な希望には当直担当が枠を割り当て、予定表に掲載された日時と機器を照合する。
+    participant O as 観測者
+    participant S as 割当システム
+    participant D as 当直担当
+    participant C as 機器予定表
+    O-&gt;&gt;S: 機器と希望時間を送る
+    loop 希望が通るまで
+        alt 重複あり
+            S--&gt;&gt;O: 重複を知らせる
+            O-&gt;&gt;S: 時間を直して再提出
+        else 重複なし
+            S-&gt;&gt;D: 有効な希望を渡す
+        end
+    end
+    D-&gt;&gt;S: 観測枠を割り当てる
+    S-&gt;&gt;C: 割当を予定表に記録
+    C--&gt;&gt;D: 記録した日時と機器を表示
+    D-&gt;&gt;D: 割当と照合する</code></pre></details>
+</figure>
+    </section>
+    <section id="design" aria-labelledby="design-title">
+      <h2 id="design-title">設計・実行環境</h2>
+      <p><strong>現行で確認した範囲</strong>　開発DBで希望を保存し、逐次送信の重複を拒否できた。当直画面と状態更新のコードはある。機器接続は模擬応答のみ。施設認証と役割別の権限は未検証。</p>
+      <h3>公開時の設計案</h3>
+      <dl class="details">
+        <div><dt>構成と状態</dt><dd>受付APIが希望を保存する。当直の確定操作で割当と反映待ちを一括保存する。機器から読み戻せたら「反映確認済み」、通信失敗なら「要再送」と表示する。</dd></div>
+        <div><dt>DBと時刻</dt><dd>受付番号、観測者ID、機器ID、開始時刻、状態を保存する。30分固定の枠を機器IDと開始時刻の組で一意にする。DBはUTC、画面と月別集計は日本標準時を使う。</dd></div>
+        <div><dt>認証・権限</dt><dd>施設アカウントでログインする。観測者は全枠の空き状況と本人の希望を閲覧できる。割当・再送・月次CSV出力は当直に限る。機器の認証情報はサーバー側に置く。</dd></div>
+        <div><dt>環境</dt><dd>開発は模擬予定表、検証は本番相当の認証・DBと機器側の検証枠を使う。本番では施設側が提供する配備先・業務DB・施設認証を使う。配備担当が機器予定表の本番接続先と専用の認証情報を設定する。</dd></div>
+        <div><dt>非機能</dt><dd>受付性能の目標は同時10人で95パーセンタイル2秒以内。<a href="#x04">総合テスト</a>で測定する。状態変更は受付番号・操作者・時刻を記録し、再送前には同じ番号で機器予定表を照会する。</dd></div>
+      </dl>
+    </section>
+    <section id="work" aria-labelledby="work-title">
+      <h2 id="work-title">作業詳細</h2>
+      <div class="work">
+        <h3>初期公開の機能</h3>
+        <article id="flow-request" tabindex="-1"><h4><span class="code">F01</span> 希望を送る <span class="hours">4人時</span></h4><p>ログイン中の利用者を受付に結び付ける（2）。空き枠を1件選び、本人の履歴に同じ受付番号と日時が表示されることを確かめる（2）。</p><p class="return"><a href="#list-f01">一覧のF01へ戻る</a></p></article>
+        <article id="flow-conflict" tabindex="-1"><h4><span class="code">F02</span> 重複希望を修正して再提出する <span class="hours">6人時</span></h4><p>同じ枠への同時送信をDB制約で処理し、後着の画面に別枠を選ぶ案内を出す（4）。2人の同時送信で受付は1件、別枠への再提出後は計2件になることを確かめる（2）。</p><p class="return"><a href="#list-f02">一覧のF02へ戻る</a></p></article>
+        <article id="flow-assign" tabindex="-1"><h4><span class="code">F03</span> 当直が枠を割り当てる <span class="hours">6人時</span></h4><p>割当確定と反映待ちの保存を一体化し、受付番号を再度開いても確定を重ねないようにする（4）。観測者に確定権限がなく、当直の二重操作でも割当が1件であることを確かめる（2）。</p><p class="return"><a href="#list-f03">一覧のF03へ戻る</a></p></article>
+        <article id="flow-sync" tabindex="-1"><h4><span class="code">F04</span> 機器予定表への反映を確認する <span class="hours">8人時</span></h4><p>受付番号をキーに登録・照会し、当直に照合結果を表示する（5）。模擬予定表で成功、登録後の応答消失、再送を試し、機器側の枠が1件に保たれることを確認する（3）。</p><p class="return"><a href="#list-f04">一覧のF04へ戻る</a></p></article>
+        <h3>初期公開の横断作業</h3>
+        <article id="x01"><h4><span class="code">X01</span> 本接続 <span class="hours">12〜18人時</span></h4><p>接続先と権限の設定（4）、機器側の項目・時刻の対応付け（4）、指定枠での実登録と読み戻し（4）で基本12人時。機器の時刻形式に個別変換が必要な場合は、変換と再照合に最大6人時を加える。</p><p class="return"><a href="#list-x01">一覧のX01へ戻る</a></p></article>
+        <article id="x02"><h4><span class="code">X02</span> 既存機能の受入 <span class="hours">6人時</span></h4><p>観測者が受付と重複時の表示を確認（3）。当直が確定結果と権限を確認（3）。各担当者が判定を記録する。</p><p class="return"><a href="#list-x02">一覧のX02へ戻る</a></p></article>
+        <article id="x03"><h4><span class="code">X03</span> 結合テスト <span class="hours">8人時</span></h4><p>DB確定から機器側の読み戻しまで照合（4）。応答が途切れた場合の再送と一意性を接続境界で検証（4）。受付番号で追える結果を保存する。</p><p class="return"><a href="#list-x03">一覧のX03へ戻る</a></p></article>
+        <article id="x04"><h4><span class="code">X04</span> 総合テスト <span class="hours">8人時</span></h4><p>検証環境で観測者と当直が重複・再提出を含む一連の業務を実施（5）。同時10人で応答時間を計測し、受付番号で状態変更の記録を突合（3）。</p><p class="return"><a href="#list-x04">一覧のX04へ戻る</a></p></article>
+        <article id="x05"><h4><span class="code">X05</span> 回帰テスト <span class="hours">6人時</span></h4><p>本接続設定を入れた公開候補版で正常受付、同一枠の拒否、当直による確定の3ケースを再実行（各2）。期待結果と実績を対にして記録する。</p><p class="return"><a href="#list-x05">一覧のX05へ戻る</a></p></article>
+        <article id="x06"><h4><span class="code">X06</span> 本番配備・公開確認 <span class="hours">4人時</span></h4><p>配備担当が公開候補版を施設の本番配備先へ反映し、業務DB・施設認証・機器予定表の接続を設定する（2）。公開環境で施設認証を通し、確認用の観測枠を希望・割当し、機器予定表から同じ受付番号と開始時刻を読み戻して記録する（2）。</p><p class="return"><a href="#list-x06">一覧のX06へ戻る</a></p></article>
+        <h3>公開後</h3>
+        <article id="p01"><h4><span class="code">P01</span> 月次利用報告用CSV <span class="hours">12人時</span></h4><p>対象月の確定枠を日本標準時の月境界で抽出（6）。4列のCSVを当直向けに出力（3）。月末・月初をまたぐデータで月報担当が件数と列順を照合する（3）。</p><p class="return"><a href="#list-p01">一覧のP01へ戻る</a></p></article>
+      </div>
+    </section>
+  </main>
+</div>
+<footer><div class="shell"><a href="#top">ページの先頭へ</a></div></footer>
+</body>
+</html>

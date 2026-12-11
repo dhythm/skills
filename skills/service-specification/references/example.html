@@ -19,8 +19,7 @@ a:focus-visible,summary:focus-visible,.scroll:focus-visible {outline:3px solid #
 .scroll {max-width:100%;overflow-x:auto;margin:1rem 0}
 table {width:100%;min-width:44rem;table-layout:fixed;border-collapse:collapse}
 table col:first-child {width:20%}
-.four col:nth-child(2) {width:32.5%}
-.four col:last-child,.handover col:last-child {width:15%}
+.four col:last-child,.comparison col:last-child,.handover col:last-child {width:15%}
 .three col:last-child {width:22%}
 .handover col:nth-child(2) {width:15%}
 .handover col:nth-child(4) {width:12%}
@@ -113,7 +112,7 @@ swimlane-beta TB
 <tr id="resolve"><th scope="row">BK-02　誤配架を解消する<small>図書主任</small></th><td>現物を戻した主任が要確認一覧から対象を開き「解消」を確定する。一覧から外れ、履歴に主任と解消時刻が残る。</td><td>別の主任が先に解消した場合はその履歴を表示する。2件目の解消記録は作成しない。</td><td><a href="#shelf-flow">担当別フロー</a> · <a href="#concurrency">同時操作</a></td></tr>
 </tbody></table></div>
 <div class="scroll" tabindex="0" role="region" aria-label="点検後の表示の比較">
-<table class="four"><caption>確定後に残る記録と、次に開く画面</caption><colgroup><col><col><col><col></colgroup>
+<table class="comparison"><caption>確定後に残る記録と、次に開く画面</caption><colgroup><col><col><col><col></colgroup>
 <thead><tr><th scope="col">入力した状態</th><th scope="col">確定結果</th><th scope="col">次に見る場所</th><th scope="col">該当する仕様</th></tr></thead><tbody>
 <tr><th scope="row">登録済み・棚が異なる</th><td>入力した棚と台帳上の棚を記録する。</td><td>主任の要確認一覧から対象の本を開ける。</td><td><a href="#inspect">BK-01</a></td></tr>
 <tr><th scope="row">未登録の管理番号</th><td>入力画面で番号の訂正を求める。</td><td>点検員が同じ画面で番号を入力し直す。</td><td><a href="#inspect">BK-01</a></td></tr>

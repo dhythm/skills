@@ -18,3 +18,7 @@ cd skills/software-effort-estimate
 python3 scripts/render.py examples/equipment.json references/example-estimate.html
 python3 -m unittest discover -s tests
 ```
+
+## development-document の公開範囲
+
+このスキルにも上記の機密情報の扱いを適用する。手順や表示の改善は一般化し、完成HTML見本の業務、図、時間、試験条件は白紙から作った架空のものを使う。案件用ドキュメントの作成・更新は、依頼者の案件領域で行う。

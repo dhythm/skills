@@ -21,3 +21,9 @@ python3 -m unittest discover -s skills/software-effort-estimate/tests
 [service-specification](skills/service-specification/SKILL.md) は、実装とテスト記録から業務フローと機能別仕様を起こし、設計・DB・環境・非機能・工数付きの申し送りを単一のHTMLにまとめる Agent Skill です。[完成HTML見本](skills/service-specification/references/example.html)
 
 `skills/service-specification` をプロジェクトの `.agents/skills/` にコピーし、`$service-specification` で呼び出せます。「この版の実装から、業務担当者が受入確認に使えるサービス仕様書を作って」のように対象版と用途を伝えます。
+
+## プロトタイプを起点にした開発用ドキュメント
+
+[development-document](skills/development-document/SKILL.md) は、業務担当者と開発者が「いま何があり、公開までに何を作り、何を確かめるか」を読み合わせるためのスキルです。現行実装、初期公開の機能と横断作業、必要に応じた公開後の対応を順に示し、想定時間と担当別の業務フローを一つのHTMLにまとめます。[架空の観測枠割当サービスの完成見本](skills/development-document/references/example.html)
+
+`skills/development-document` をプロジェクトの `.agents/skills/` にコピーし、`$development-document このプロトタイプを基に、初期公開までの作業と想定時間を読み合わせたい` のように依頼します。

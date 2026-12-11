@@ -29,8 +29,12 @@ class EstimateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render(self.data)
 
-    def test_source_text_is_escaped_in_output(self):
+    def test_sources_stay_in_ledger_only(self):
         self.data["features"][0]["source"] = "<fixture>"
+        self.assertNotIn("fixture", render(self.data))
+
+    def test_visible_feature_name_is_escaped(self):
+        self.data["features"][0]["name"] = "<fixture>"
         self.assertIn("&lt;fixture&gt;", render(self.data))
 
     def test_public_reference_is_the_current_output_for_the_fictional_ledger(self):
@@ -57,3 +61,17 @@ class EstimateTests(unittest.TestCase):
         text = []
         CellReader().feed(hours_cell((2, 5, 8)))
         self.assertEqual(" ".join(text), "5 h 2〜8 h")
+
+    def test_overview_chapters_precede_detail_in_body_and_contents(self):
+        import re
+        report = render(self.data)
+        order = ["totals", "features", "cross", "quality", "flows", "work", "review:decisions"]
+        self.assertEqual(re.findall(r'<h2 id="([^"]+)">', report), order)
+        nav = report.split("<nav", 1)[1].split("</nav>", 1)[0]
+        self.assertEqual(re.findall(r'href="#([^"]+)"', nav), order)
+
+    def test_feature_overview_links_to_its_flow_and_work(self):
+        report = render(self.data)
+        feature_row = report.split('<tr id="F1">', 1)[1].split("</tr>", 1)[0]
+        for fragment in ["flow:B1", "T1", "T3"]:
+            self.assertIn(f'href="#{fragment}"', feature_row)

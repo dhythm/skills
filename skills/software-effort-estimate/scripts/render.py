@@ -164,7 +164,7 @@ def swimlane(flow, lanes):
         for i, line in enumerate(lines):
             svg.append(f'<text x="{x+8}" y="{y+38+i*20}" font-size="14">{escape(line)}</text>')
         svg.append("</a>")
-    return '<figure><figcaption>' + escape(flow["name"]) + '</figcaption><div class="scroll" tabindex="0">' + "".join(svg) + '</svg></div></figure>'
+    return f'<figure id="flow:{flow["steps"][0]["id"]}"><figcaption>' + escape(flow["name"]) + '</figcaption><div class="scroll" tabindex="0">' + "".join(svg) + '</svg></div></figure>'
 
 
 def render(data):
@@ -173,10 +173,9 @@ def render(data):
     work = data["work"]
     features = [row for row in work if row["feature"] is not None]
     cross = [row for row in work if row["feature"] is None]
-    sections = [("totals", "概算作業時間"), ("features", "機能一覧"), ("flows", "業務フロー"),
-                ("work", "機能別作業"), ("cross", "全体横断タスク"), ("quality", "非機能要件")]
-    # Use fragment IDs outside the valid user ID grammar for new sections.
-    sections += [("review:decisions", "合意したい論点"), ("review:sources", "根拠資料")]
+    sections = [("totals", "概算作業時間"), ("features", "機能一覧"), ("cross", "全体横断タスク"),
+                ("quality", "非機能要件"), ("flows", "想定業務フロー"), ("work", "機能別の作業内訳"),
+                ("review:decisions", "合意したい論点")]
     steps_by_work = {row["id"]: [] for row in work}
     for flow in data["flows"]:
         for step in flow["steps"]:
@@ -205,14 +204,34 @@ def render(data):
     for feature in data["features"]:
         key = feature["id"]
         group = [row for row in features if row["feature"] == key]
-        task_links = "、".join(link(row["id"]) for row in group)
-        cells = [escape(key + " " + feature["name"]), escape(feature["priority"]),
-                 escape(feature["source"]), task_links]
+        task_links = "<br>".join(link(row["id"], row["id"] + " " + row["name"]) for row in group)
+        steps = {step for row in group for step in steps_by_work[row["id"]]}
+        flow_links = "<br>".join(link("flow:" + flow["steps"][0]["id"], flow["name"])
+                                 for flow in data["flows"] if any(s["id"] in steps for s in flow["steps"]))
+        cells = [escape(key + " " + feature["name"]), escape(feature["priority"])]
         for scenario in names:
             cells.append(hours_cell(total(group, scenario))
                          if any(scenario in row["hours"] for row in group) else "対象外")
-        rows.append((key, cells))
-    out.append(table("機能別小計", ["機能", "優先度", "根拠", "作業"] + names, rows))
+        rows.append((key, cells + [flow_links or "—", task_links]))
+    out.append(table("機能別小計", ["機能", "優先度"] + names + ["業務フロー", "作業内訳"], rows))
+
+    def work_table(caption, group):
+        rows = []
+        for row in group:
+            step_links = "、".join(link(key) for key in steps_by_work[row["id"]])
+            cells = [escape(row["id"] + " " + row["name"]) + (f"<small>{step_links}</small>" if step_links else ""),
+                     escape(row["actor"]) + "<br>" + escape(row["trigger"]),
+                     escape(row["scope"]), escape(row["done"]), escape(row["basis"])]
+            cells.extend(hours_cell(row["hours"].get(n)) for n in names)
+            rows.append((row["id"], cells))
+        return table(caption, ["作業", "担当・契機", "範囲", "完了条件", "時間の根拠"] + names, rows)
+
+    heading("cross")
+    out.append(work_table("全体横断タスク", cross))
+    heading("quality")
+    rows = [(None, [escape(row["name"]), escape(row["target"]), escape(row["test"]),
+                    "、".join(link(x) for x in row["work"])]) for row in data["quality"]]
+    out.append(table("品質目標と時間の計上先", ["項目", "目標・前提", "確認方法", "計上先"], rows))
     heading("flows")
     for flow in data["flows"]:
         lanes = list(dict.fromkeys(step["actor"] for step in flow["steps"]))
@@ -242,38 +261,16 @@ def render(data):
         out.append(table(flow["name"] + "の分岐と作業", ["工程"] + lanes + ["次の工程", "作業"], rows))
         out.append("<details><summary>Mermaid原稿</summary><pre>" +
                    escape("\n".join(diagram)) + "</pre></details>")
-    def work_table(caption, group):
-        rows = []
-        for row in group:
-            step_links = "、".join(link(key) for key in steps_by_work[row["id"]])
-            cells = [escape(row["id"] + " " + row["name"]) + (f"<small>{step_links}</small>" if step_links else ""),
-                     escape(row["actor"]) + "<br>" + escape(row["trigger"]),
-                     escape(row["scope"]), escape(row["done"]), escape(row["basis"])]
-            cells.extend(hours_cell(row["hours"].get(n)) for n in names)
-            rows.append((row["id"], cells))
-        return table(caption, ["作業", "担当・契機", "範囲", "完了条件", "時間の根拠"] + names, rows)
 
     heading("work")
     for feature in data["features"]:
         out.append(work_table(feature["id"] + "　" + feature["name"],
                               [row for row in features if row["feature"] == feature["id"]]))
-    heading("cross")
-    out.append(work_table("全体横断タスク", cross))
-    heading("quality")
-    rows = [(None, [escape(row["name"]), escape(row["target"]), escape(row["test"]),
-                    "、".join(link(x) for x in row["work"])]) for row in data["quality"]]
-    out.append(table("品質目標と時間の計上先", ["項目", "目標・前提", "確認方法", "計上先"], rows))
     heading("review:decisions")
     questions = [(None, [escape(d["question"]), escape(d["assumption"]), escape(d["impact"]),
                          "、".join(link(k) for k in d["work"])]) for d in data.get("decisions", [])]
     out.append(table("判断により変わる範囲", ["確認事項", "現時点の仮説", "変更時の影響", "該当作業"], questions)
                if questions else "<p>確認事項の記載はありません。</p>")
-    heading("review:sources")
-    sources = {}
-    for feature in data["features"]:
-        sources.setdefault(feature["source"], []).append(feature["id"])
-    out.append(table("要件の出典", ["資料・該当箇所", "対応する機能"],
-                     [(None, [escape(source), "、".join(link(k) for k in keys)]) for source, keys in sources.items()]))
     return "\n".join(out) + "</main></html>\n"
 
 

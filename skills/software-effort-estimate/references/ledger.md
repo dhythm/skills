@@ -6,7 +6,7 @@ JSONの最小実例は ../examples/equipment.json。作業時間は0以上の整
 |---|---|
 | title, assumptions | 見積もり名、前提・除外・未決事項（文章の配列） |
 | scenarios | 比較する案の名前を表示順に並べる。最初の案が差分の基準 |
-| features | id、name、priority、source。作業一覧で参照する機能と資料根拠 |
+| features | id、name、priority、source。機能と内部確認用の出典。sourceは顧客向けHTMLの出力対象外 |
 | work | id、feature、name、actor、trigger、scope、done、basis、hours。featureがnullなら横断タスク。hoursはシナリオ名から3点時間への対応表 |
 | flows | name、steps。各工程のid、actor、action、next、work。nextの各要素にto（同じ図の工程ID）とwhen（遷移条件）。workには関連作業IDを列挙 |
 | quality | name、target、test、work。目標値が仮説なら明記し、計上する作業への参照を列挙 |

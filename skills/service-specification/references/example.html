@@ -133,7 +133,8 @@ swimlane-beta TB
 </tbody></table></div></section>
 
 <section id="environment"><h2>環境・基盤・定期処理</h2>
-<p>検証環境は試験用の職員と架空の所蔵台帳を使う。本番環境は館の認証サービスと業務用DBに接続する。</p>
+<p><strong>現在使っている環境</strong>　検証環境で、職員の試験用アカウントと架空の所蔵台帳を使って点検している。</p>
+<p><strong>構築予定の基盤</strong>　本番環境は公開に向けてこれから構築し、館の認証サービスと業務用DBに接続する予定である。</p>
 <div class="scroll" tabindex="0" role="region" aria-label="定期処理">
 <table class="three"><caption>夜間の集計</caption><colgroup><col><col><col></colgroup>
 <thead><tr><th scope="col">処理</th><th scope="col">対象と更新結果</th><th scope="col">起動条件</th></tr></thead><tbody>
@@ -149,11 +150,25 @@ swimlane-beta TB
 
 <section id="handover"><h2>申し送り事項</h2>
 <p>想定工数は、各行の作業に必要と見込む合計実働時間の目安です。夜間起動までの待ち時間や、試験で見つかった不具合の修正は別途です。</p>
-<div class="scroll" tabindex="0" role="region" aria-label="残作業と想定工数">
-<table class="handover"><caption>残作業と完了条件</caption><colgroup><col><col><col><col><col></colgroup>
-<thead><tr><th scope="col">対象</th><th scope="col">区分</th><th scope="col">現在の扱い・残作業・完了条件</th><th scope="col">想定工数（h）</th><th scope="col">関連仕様</th></tr></thead><tbody>
-<tr><th scope="row">夜間集計の自動起動</th><td>実装済み・定刻試験待ち</td><td>検証環境の手動起動では二重計上されないことを確認済み。前日の試験用点検を用意し、02:10の起動記録・対象日・集計件数を照合して結果を残す。</td><td>1–2 h</td><td><a href="#nightly">日次集計</a></td></tr>
-<tr><th scope="row">棚を閉鎖した後の点検</th><td>運用方法の選択</td><td>要望は、閉鎖した棚に残る本を移設時に見落とさないこと。現行の台帳に閉鎖状態はなく、移設前の本も元の棚で点検できる。主任が移設リストと照合する運用で足りるか、入力時に閉鎖棚を表示して注意を促すかを選ぶ。</td><td>2–3 h<small>移設手順を照合し、採用案を決めるまで</small></td><td><a href="#inspection-record">点検記録</a></td></tr>
+<h3>対応残</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="本番公開までの作業">
+<table class="handover"><caption>公開までに実施が決まっている作業</caption><colgroup><col><col><col><col><col></colgroup>
+<thead><tr><th scope="col">対象</th><th scope="col">実施の根拠</th><th scope="col">作業と完了条件</th><th scope="col">想定工数（h）</th><th scope="col">関連仕様</th></tr></thead><tbody>
+<tr><th scope="row">本番環境の構築</th><td>館の公開計画で実施を決定</td><td>本番用のアプリとDBを用意する。本番用の職員アカウントでログインし、所属館の所蔵台帳を開ければ完了。</td><td>6–8 h</td><td><a href="#environment">環境・基盤</a></td></tr>
+</tbody></table></div>
+<h3>確認残</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="実装済み機能の受入確認">
+<table class="handover"><caption>実装済み機能に残る受入確認</caption><colgroup><col><col><col><col><col></colgroup>
+<thead><tr><th scope="col">対象</th><th scope="col">検証判定</th><th scope="col">確認済みの範囲と残る確認条件</th><th scope="col">想定工数（h）</th><th scope="col">関連仕様</th></tr></thead><tbody>
+<tr><th scope="row">夜間集計の自動起動</th><td>定刻試験待ち</td><td>検証環境の手動起動では二重計上されないことを確認済み。同じ環境に前日の試験用点検を用意する。02:10に自動で起動し、対象日と集計件数が試験データに一致したことを記録すれば完了。</td><td>1–2 h</td><td><a href="#nightly">日次集計</a></td></tr>
+</tbody></table></div>
+<h3>要望</h3>
+<p>ここに挙げた要望は、今回の実施を約束するものではありません。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="点検業務に関する要望">
+<table class="handover"><caption>要望と現在の扱い</caption><colgroup><col><col><col><col><col></colgroup>
+<thead><tr><th scope="col">対象</th><th scope="col">区分</th><th scope="col">現在の動作・決定事項・判断材料</th><th scope="col">想定工数（h）</th><th scope="col">関連仕様</th></tr></thead><tbody>
+<tr><th scope="row">点検結果のCSV出力</th><td>未対応</td><td>館は初期提供を画面での確認までとし、CSV出力は初期対象外と決めた。点検員は一覧で結果を確認できる。</td><td>4–6 h<small>将来採用時の参考。出力項目の設計・実装・試験</small></td><td><a href="#inspect">所在の記録</a></td></tr>
+<tr><th scope="row">棚を閉鎖した後の点検</th><td>未検討</td><td>要望は、閉鎖した棚に残る本を移設時に見落とさないこと。現行の台帳に閉鎖状態はなく、移設前の本も元の棚で点検できる。主任が移設リストと照合する運用で足りるか、入力時に閉鎖棚を表示して注意を促すかを選ぶ。</td><td>2–3 h<small>移設手順を照合し、採用案を決めるまで</small></td><td><a href="#inspection-record">点検記録</a></td></tr>
 </tbody></table></div></section>
 </main>
 </body></html>

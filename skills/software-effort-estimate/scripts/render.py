@@ -80,7 +80,7 @@ def hours_cell(hours):
     if hours is None:
         return "対象外"
     low, base, high = hours
-    return f"<strong>{base:,}</strong><small>{low:,}〜{high:,}</small>"
+    return f'<strong class="hours">基準 {base:,}時間</strong><small class="hours">範囲 {low:,}〜{high:,}時間</small>'
 
 
 def link(key, label=None):
@@ -111,6 +111,7 @@ nav{display:flex;flex-wrap:wrap;gap:1rem}caption{text-align:left;font-weight:bol
 .scroll{overflow-x:auto;margin:1rem 0}table{width:100%;border-collapse:collapse}
 th,td{padding:.65rem;text-align:left;vertical-align:top;border:1px solid #c6ced9;min-width:6.5rem}
 thead th{background:#e8f1fe}tbody th{background:#f5f7fa}small{display:block;color:#414b58}
+.hours{white-space:nowrap}
 :target{outline:2px solid #3460fb}pre{overflow:auto;background:#f5f7fa;padding:1rem}
 figure{margin:1rem 0}figcaption{font-weight:bold}figure svg{display:block}figure .scroll{border:1px solid #c6ced9;width:fit-content;max-width:100%}
 @media print{figure svg{max-width:100%;height:auto;max-height:160mm}figure{break-inside:avoid}@page{size:A4 landscape;margin:12mm}body{font-size:9pt}main{max-width:none;padding:0}
@@ -197,7 +198,7 @@ def render(data):
     for scenario in names:
         diff = total(work, scenario)[1] - total(work, names[0])[1]
         rows.append((None, [escape(scenario)] + [hours_cell(total(group, scenario))
-                     for group in [features, cross, work]] + [f"{diff:+,}"]))
+                     for group in [features, cross, work]] + [f"{diff:+,}時間"]))
     out.append(table("構成別の総時間", ["構成", "個別機能", "横断作業", "合計", "先頭案との差（基準）"], rows))
     heading("features")
     rows = []

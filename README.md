@@ -15,3 +15,9 @@ python3 -m unittest discover -s skills/software-effort-estimate/tests
 ```
 
 改善時は [公開スキルの保守規則](AGENTS.md) を参照してください。
+
+## 実装済みサービスの仕様書
+
+[service-specification](skills/service-specification/SKILL.md) は、実装とテスト記録から業務フローと機能別仕様を起こし、設計・DB・環境・非機能・工数付きの申し送りを単一のHTMLにまとめる Agent Skill です。[完成HTML見本](skills/service-specification/references/example.html)
+
+`skills/service-specification` をプロジェクトの `.agents/skills/` にコピーし、`$service-specification` で呼び出せます。「この版の実装から、業務担当者が受入確認に使えるサービス仕様書を作って」のように対象版と用途を伝えます。

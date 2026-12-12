@@ -115,7 +115,7 @@ class EstimateTests(unittest.TestCase):
         report = render(self.data)
         self.assertIn("担当（暫定）", report)
         self.assertIn("通信経路は未確認", report)
-        self.assertNotIn("network.drawio", report)
+        self.assertNotIn('id="arch-network"', report)
 
     def test_architecture_requires_system_and_network_or_reason(self):
         spec = self.data["architecture"]
@@ -143,8 +143,7 @@ class EstimateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid connection"):
             render(self.data)
 
-    def test_editable_network_uses_the_same_labels_and_endpoints(self):
-        from base64 import b64decode
+    def test_inline_svg_preserves_labels_and_connections(self):
         import re
         from xml.etree import ElementTree as ET
 
@@ -161,20 +160,22 @@ class EstimateTests(unittest.TestCase):
         self.assertIn('href="#architecture"', report)
         self.assertIn('API &amp; &lt;試験&gt;', report)
         self.assertIn('points="220,90 400,90 400,250 600,250"', report)
-        files = re.findall(r'download="(\w+).drawio" href="data:application/xml;base64,([^"]+)"', report)
-        self.assertEqual([key for key, _ in files], ["system", "network"])
-        for key, payload in files:
-            content = b64decode(payload, validate=True)
-            self.assertNotIn(b"private-input", content)
-            doc = ET.fromstring(content)
-            self.assertEqual(doc.tag, "mxfile")
-            cells = doc.findall("./diagram/mxGraphModel/root/mxCell")
-            vertices = {c.get("id"): c.get("value") for c in cells if c.get("vertex")}
+        self.assertNotIn("private-input", report)
+        self.assertNotIn("download=", report)
+        figures = re.findall(r'<figure class="arch" id="arch-(\w+)">.*?(<svg .*?</svg>)', report, re.S)
+        self.assertEqual([key for key, _ in figures], ["system", "network"])
+        for key, svg in figures:
+            doc = ET.fromstring(svg)
+            texts = [node.text for node in doc.findall("{*}text")]
             boxes = {**spec[key].get("zones", {}), **spec[key]["nodes"]}
-            self.assertEqual(vertices, {k: "\n".join(v[2:]) for k, v in boxes.items()})
-            edges = [(c.get("source"), c.get("target"), c.get("value")) for c in cells if c.get("edge")]
-            self.assertEqual(edges, [(e[0], e[1], e[3]) for e in spec[key]["edges"]])
-
+            expected = [line for box in boxes.values() for line in box[2:]]
+            self.assertEqual(texts, expected + [e[3] for e in spec[key]["edges"]])
+            lines = doc.findall("{*}polyline")
+            self.assertEqual(len(lines), len(spec[key]["edges"]))
+            for line, edge in zip(lines, spec[key]["edges"]):
+                self.assertEqual(line.get("points"), " ".join(f"{x},{y}" for x, y in edge[2]))
+                mode = "alt" if edge[-1] == "alt" else "main"
+                self.assertEqual(line.get("marker-end"), f"url(#arrow-{key}-{mode})")
 
     def test_nodes_must_be_distinct_and_connected(self):
         nodes = self.data["architecture"]["system"]["nodes"]

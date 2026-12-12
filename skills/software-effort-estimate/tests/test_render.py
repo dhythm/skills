@@ -42,6 +42,8 @@ class EstimateTests(unittest.TestCase):
         self.assertEqual(reference, render(self.data))
 
     def test_original_v1_ledger_with_no_decisions_still_renders(self):
+        self.data["version"] = 1
+        self.data.pop("architecture")
         self.data.pop("decisions", None)
         self.assertIn("確認事項の記載はありません。", render(self.data))
 
@@ -65,7 +67,7 @@ class EstimateTests(unittest.TestCase):
     def test_overview_chapters_precede_detail_in_body_and_contents(self):
         import re
         report = render(self.data)
-        order = ["totals", "features", "cross", "quality", "flows", "work", "review:decisions"]
+        order = ["totals", "features", "cross", "architecture", "quality", "flows", "work", "review:decisions"]
         self.assertEqual(re.findall(r'<h2 id="([^"]+)">', report), order)
         nav = report.split("<nav", 1)[1].split("</nav>", 1)[0]
         self.assertEqual(re.findall(r'href="#([^"]+)"', nav), order)
@@ -106,3 +108,80 @@ class EstimateTests(unittest.TestCase):
         self.assertIn(">11 h</strong>", feature_rows[0])
         self.assertIn("フェーズ2", feature_rows[1])
         self.assertIn(">3 h</strong>", feature_rows[1])
+
+    def test_legacy_diagram_does_not_invent_servers(self):
+        self.data["version"] = 1
+        self.data.pop("architecture")
+        report = render(self.data)
+        self.assertIn("担当（暫定）", report)
+        self.assertIn("通信経路は未確認", report)
+        self.assertNotIn('id="arch-network"', report)
+
+    def test_architecture_requires_system_and_network_or_reason(self):
+        spec = self.data["architecture"]
+        for field in ["architecture", "system", "networkNote"]:
+            obj = self.data if field == "architecture" else spec
+            old = obj.pop(field)
+            with self.subTest(missing=field), self.assertRaisesRegex(ValueError, "architecture"):
+                render(self.data)
+            obj[field] = old
+        spec["network"] = spec["system"]
+        with self.assertRaisesRegex(ValueError, "networkNote"):
+            render(self.data)
+
+    def test_diagram_connections_and_work_references(self):
+        spec = self.data["architecture"]
+        spec["work"] = ["T404"]
+        with self.assertRaisesRegex(ValueError, "Unknown work"):
+            render(self.data)
+        spec["work"] = ["T1"]
+        edge = spec["system"]["edges"][0]
+        edge[2][0] = [0, 0]
+        with self.assertRaisesRegex(ValueError, "Endpoint"):
+            render(self.data)
+        edge[0] = "missing"
+        with self.assertRaisesRegex(ValueError, "Invalid connection"):
+            render(self.data)
+
+    def test_inline_svg_preserves_labels_and_connections(self):
+        import re
+        from xml.etree import ElementTree as ET
+
+        spec = self.data["architecture"]
+        spec.pop("networkNote")
+        spec["network"] = {
+            "scope": "試験", "height": 380, "summary": "試験環境のみ",
+            "nodes": {"pc": [[20, 40, 200, 100], "plain", "端末"],
+                      "api": [[600, 200, 240, 110], "app", "API & <試験>"]},
+            "edges": [["pc", "api", [[220, 90], [400, 90], [400, 250], [600, 250]],
+                       "HTTPS", [310, 70], "alt"]]}
+        self.data["features"][0]["source"] = "private-input"
+        report = render(self.data)
+        self.assertIn('href="#architecture"', report)
+        self.assertIn('API &amp; &lt;試験&gt;', report)
+        self.assertIn('points="220,90 400,90 400,250 600,250"', report)
+        self.assertNotIn("private-input", report)
+        self.assertNotIn("download=", report)
+        figures = re.findall(r'<figure class="arch" id="arch-(\w+)">.*?(<svg .*?</svg>)', report, re.S)
+        self.assertEqual([key for key, _ in figures], ["system", "network"])
+        for key, svg in figures:
+            doc = ET.fromstring(svg)
+            texts = [node.text for node in doc.findall("{*}text")]
+            boxes = {**spec[key].get("zones", {}), **spec[key]["nodes"]}
+            expected = [line for box in boxes.values() for line in box[2:]]
+            self.assertEqual(texts, expected + [e[3] for e in spec[key]["edges"]])
+            lines = doc.findall("{*}polyline")
+            self.assertEqual(len(lines), len(spec[key]["edges"]))
+            for line, edge in zip(lines, spec[key]["edges"]):
+                self.assertEqual(line.get("points"), " ".join(f"{x},{y}" for x, y in edge[2]))
+                mode = "alt" if edge[-1] == "alt" else "main"
+                self.assertEqual(line.get("marker-end"), f"url(#arrow-{key}-{mode})")
+
+    def test_nodes_must_be_distinct_and_connected(self):
+        nodes = self.data["architecture"]["system"]["nodes"]
+        nodes["extra"] = [[20, 300, 100, 100], "plain", "追加"]
+        with self.assertRaisesRegex(ValueError, "Unconnected nodes"):
+            render(self.data)
+        nodes["extra"] = nodes["api"]
+        with self.assertRaisesRegex(ValueError, "Overlapping nodes"):
+            render(self.data)

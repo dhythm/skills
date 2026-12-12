@@ -1,9 +1,11 @@
-"""Validate a v1 effort ledger and render an offline HTML report (Python 3.9+)."""
+"""Validate an effort ledger and render an offline HTML report (Python 3.9+)."""
 import argparse
 from html import escape
 import json
 from pathlib import Path
 import re
+
+from architecture import architecture
 
 
 def require(condition, message):
@@ -17,7 +19,7 @@ def strings(values, field, allow_empty=False):
 
 
 def validate(data):
-    require(data["version"] == 1, "Unsupported ledger version")
+    require(data["version"] in (1, 2), "Unsupported ledger version")
     require(isinstance(data["title"], str) and data["title"].strip(), "title")
     phased = "phases" in data
     require(phased != ("scenarios" in data), "Choose phases or scenarios")
@@ -25,7 +27,8 @@ def validate(data):
     strings(names, "phases" if phased else "scenarios")
     strings(data["assumptions"], "assumptions")
     require(len(names) == len(set(names)), "Duplicate scenario")
-    used = {"totals", "features", "work", "cross", "flows", "quality"}
+    used = {"totals", "features", "work", "cross", "flows", "quality", "architecture", "arch-system", "arch-network",
+            "arrow-system-main", "arrow-network-main", "arrow-system-alt", "arrow-network-alt"}
 
     def index(records, fields):
         result = set()
@@ -57,6 +60,10 @@ def validate(data):
     def links(row):
         strings(row["work"], "work references")
         require(set(row["work"]) <= work, "Unknown work reference")
+
+    if data["version"] == 2 or "architecture" in data:
+        require(isinstance(data.get("architecture"), dict), "Missing architecture")
+        links(data["architecture"])
 
     for flow in data["flows"]:
         strings([flow["name"]], "flow name")
@@ -171,14 +178,39 @@ def swimlane(flow, lanes):
     return f'<figure id="flow:{flow["steps"][0]["id"]}"><figcaption>' + escape(flow["name"]) + '</figcaption><div class="scroll" tabindex="0">' + "".join(svg) + '</svg></div></figure>'
 
 
+def legacy_architecture(data):
+    """Show only the roles and functions known to pre-diagram ledgers."""
+    features = {item["id"]: item["name"] for item in data["features"]}
+    pairs = dict.fromkeys((r["actor"], r["feature"]) for r in data["work"] if r["feature"])
+    nodes, edges = {}, []
+
+    def short(text):
+        text = " ".join(text.split())
+        return text if len(text) <= 18 else text[:17] + "…"
+
+    for i, (actor, feature) in enumerate(pairs):
+        y = 20 + 104 * i
+        nodes[f"a{i}"] = [[40, y, 460, 84], "gray", short(actor), "作業の主体"]
+        nodes[f"f{i}"] = [[700, y, 460, 84], "blue", short(features[feature]), short(feature)]
+        edges.append([f"a{i}", f"f{i}", [[500, y + 42], [700, y + 42]], "担当", [600, y + 20]])
+    return {
+        "system": {"scope": "旧台帳の機能と担当（暫定）", "height": 20 + 104 * len(pairs),
+                   "nodes": nodes, "edges": edges,
+                   "summary": "作業の担当と機能の対応を示す。処理の分担や保存先は未確認。"},
+        "networkNote": "旧台帳に接続情報がないため、通信経路は未確認。",
+    }
+
+
 def render(data):
     validate(data)
     phased = "phases" in data
     names = data["phases"] if phased else data["scenarios"]
+    layout = data["architecture"] if "architecture" in data else legacy_architecture(data)
     work = data["work"]
     features = [row for row in work if row["feature"] is not None]
     cross = [row for row in work if row["feature"] is None]
     sections = [("totals", "概算作業時間"), ("features", "機能一覧"), ("cross", "全体横断タスク"),
+                ("architecture", "システム・ネットワーク構成図" if "network" in layout else "システム構成図"),
                 ("quality", "非機能要件"), ("flows", "想定業務フロー"), ("work", "機能別の作業内訳"),
                 ("review:decisions", "合意したい論点")]
     steps_by_work = {row["id"]: [] for row in work}
@@ -262,6 +294,10 @@ def render(data):
 
     heading("cross")
     out.append(work_table("全体横断タスク", cross))
+    heading("architecture")
+    out.append(architecture(layout))
+    if "work" in layout:
+        out.append("<p>関連する作業　" + "、".join(link(k) for k in layout["work"]) + "</p>")
     heading("quality")
     rows = [(None, [escape(row["name"]), escape(row["target"]), escape(row["test"]),
                     "、".join(link(x) for x in row["work"])]) for row in data["quality"]]

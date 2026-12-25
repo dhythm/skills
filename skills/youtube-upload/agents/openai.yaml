@@ -1,0 +1,4 @@
+interface:
+  display_name: "YouTube 投稿"
+  short_description: "動画を非公開でアップロードし、サムネイルの設定や予約公開を行う"
+  default_prompt: "$youtube-upload で完成動画のタイトルと概要欄を用意し、YouTube への非公開投稿をプレビューしてください。"

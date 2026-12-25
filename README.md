@@ -1,4 +1,20 @@
-# Skills
+# dhythm Skills
+
+| スキル | 用途 |
+| --- | --- |
+| [youtube-upload](skills/youtube-upload/SKILL.md) | YouTube への非公開アップロード、サムネイル設定、公開・予約 |
+| [jetcut-caption](skills/jetcut-caption/SKILL.md) | 動画の無音カットと字幕生成 |
+| [software-effort-estimate](skills/software-effort-estimate/SKILL.md) | ソフトウェア開発の工数見積もり |
+| [service-specification](skills/service-specification/SKILL.md) | 実装済みサービスの仕様書作成 |
+| [development-document](skills/development-document/SKILL.md) | プロトタイプを起点にした開発用ドキュメント作成 |
+
+## YouTube 投稿
+
+[youtube-upload](skills/youtube-upload/SKILL.md) は動画プロジェクトごとに `.agents/skills/`（Codex）または `.claude/skills/`（Claude Code）へ取り込みます。[初回設定](skills/youtube-upload/references/setup.md) で投稿先のチャンネル ID を指定し、ブラウザで Google にログインします。認証情報は OS の資格情報ストアに保存します。
+
+「`$youtube-upload` で完成動画のタイトルと概要欄を作って、非公開でアップロードして」のように依頼できます。公開・限定公開・予約は動画 ID を指定して別途実行します。
+
+## ドキュメントの構成図
 
 見積もり・開発用ドキュメント・サービス仕様書には、業務フローとは別に**システム構成図**を必ず掲載します。接続経路が分かるときは**ネットワーク構成図**も掲載し、公開入口、サーバーの配置、非公開領域、通信方式や外部接続を示します。経路が不明なときは、その理由と前提を明記します。
 
